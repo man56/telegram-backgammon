@@ -147,3 +147,47 @@ io.on("connection", socket => {
 });
 
 server.listen(PORT, "0.0.0.0", () => console.log(`Backgammon server listening on ${PORT}`));
+
+// Telegram bot: reply to /start <code> with a Web App button that opens the game in that room.
+const APP_URL = process.env.APP_URL || "https://telegram-backgammon-aepi.onrender.com";
+let tgOffset = 0;
+async function tgApi(method, body) {
+  if (!BOT_TOKEN) return null;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    return await res.json();
+  } catch (e) { return null; }
+}
+async function pollTelegram() {
+  if (!BOT_TOKEN) return;
+  const data = await tgApi("getUpdates", { offset: tgOffset, timeout: 20, allowed_updates: ["message"] });
+  const updates = data?.result || [];
+  for (const u of updates) {
+    tgOffset = Math.max(tgOffset, u.update_id + 1);
+    const msg = u.message;
+    if (!msg || !msg.text) continue;
+    const m = msg.text.trim().match(/^\/start(?:\s+(.+))?$/);
+    if (!m) continue;
+    const code = (m[1] || "").trim().toUpperCase();
+    if (!code) continue;
+    const url = `${APP_URL}/?room=${encodeURIComponent(code)}`;
+    await tgApi("sendMessage", {
+      chat_id: msg.chat.id,
+      text: `بازی تخته‌نرد — اتاق ${code}\nبرای ورود به بازی دکمهٔ زیر را بزنید.`,
+      reply_markup: {
+        inline_keyboard: [[{ text: "ورود به بازی", web_app: { url } }]]
+      }
+    });
+  }
+}
+async function telegramLoop() {
+  while (true) {
+    try { await pollTelegram(); } catch (e) {}
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+if (BOT_TOKEN) { tgApi("deleteWebhook", { drop_pending_updates: false }); telegramLoop(); }

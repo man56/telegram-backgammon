@@ -329,7 +329,7 @@ if(socket){
   socket.on("roomCreated",code=>{
     roomCode=code; $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
-    const link = `https://t.me/backgomman_bot?startapp=${encodeURIComponent(code)}`;
+    const link = `https://t.me/backgomman_bot?start=${encodeURIComponent(code)}`;
     const direct = `https://telegram-backgammon-aepi.onrender.com/?room=${encodeURIComponent(code)}`;
     $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <a class="ghost" href="${link}" target="_blank">Open in Telegram</a> <a class="ghost" href="${direct}" target="_blank">Direct link</a> <button id="copyCode" class="ghost">Copy</button>`;
     const copyBtn = $("copyCode");
@@ -347,6 +347,7 @@ if(socket){
     }
     if(room.state.turn!==myColor){ pendingState=null; pendingMoves=[]; selected=null; turnDice=[]; }
     if(!roomCode)roomCode=room.code;
+    if (room.status === "playing" && $("roomShare")) $("roomShare").classList.add("hidden");
     showGame(); $("roomLabel").textContent=`${t("room")} ${room.code}`;
     if(room.status==="waiting")$("status").textContent=t("waiting");
     render();
