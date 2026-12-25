@@ -15,6 +15,7 @@ const io = new Server(server, { cors: { origin: true, credentials: false } });
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
 const rooms = new Map();
+const botMessages = new Map();
 
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size }));
@@ -91,6 +92,7 @@ io.on("connection", socket => {
       status: "waiting", timeLimit, starterRule, deadline: null, opening: null
     };
     rooms.set(code, room);
+    if (botMessages.has(code)) room.botMessages = botMessages.get(code);
     socket.join(code);
     socket.emit("roomCreated", code);
     emitRoom(room);
@@ -104,8 +106,16 @@ io.on("connection", socket => {
     if (room.players[1] || room.status === "finished") return fail(socket, "Room is full or finished.");
     const joinerLimit = Math.min(300, Math.max(30, Number(raw?.timeLimit) || room.timeLimit));
     room.timeLimit = Math.min(room.timeLimit, joinerLimit);
+    const joinerStarter = raw?.starterRule === "lower" ? "lower" : (raw?.starterRule === "higher" ? "higher" : room.starterRule);
+    if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
     room.status = "playing";
+    if (Array.isArray(room.botMessages)) {
+      for (const m of room.botMessages) {
+        tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
+      }
+      room.botMessages = [];
+    }
     const op = rollOpening();
     room.opening = op;
     room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
@@ -222,13 +232,17 @@ async function pollTelegram() {
     const code = (m[1] || "").trim().toUpperCase();
     if (!code) continue;
     const url = `${APP_URL}/?room=${encodeURIComponent(code)}`;
-    await tgApi("sendMessage", {
+    const sent = await tgApi("sendMessage", {
       chat_id: msg.chat.id,
       text: `اتاق ${code} آماده است.\n${url}`,
       reply_markup: {
         inline_keyboard: [[{ text: "ورود به بازی", web_app: { url } }]]
       }
     });
+    if (sent?.result?.message_id) {
+      if (!botMessages.has(code)) botMessages.set(code, []);
+      botMessages.get(code).push({ chat_id: msg.chat.id, message_id: sent.result.message_id });
+    }
   }
   try { fs.writeFileSync(OFFSET_FILE, JSON.stringify({ offset: tgOffset })); } catch {}
 }

@@ -11,9 +11,9 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <div><div class="brand">تخته‌نرد <span>BACKGAMMON</span></div><div class="sub" id="subtitle">بازی کلاسیک آنلاین</div></div>
+      <div><div class="brand" id="brandText">تخته‌نرد</div><div class="sub" id="subtitle">بازی کلاسیک آنلاین</div></div>
       <button id="soundBtn" class="ghost">🔊</button>
-      <button id="langBtn" class="ghost">EN</button>
+      <button id="settingsToggle" class="ghost">⚙</button>
     </header>
 
     <section id="home" class="panel home">
@@ -24,16 +24,22 @@
         <div class="join-row"><input id="roomInput" maxlength="6" placeholder="کد اتاق / Room code"><button id="joinBtn" class="secondary" data-i18n="join">ورود</button></div>
       </div>
       <p class="hint" data-i18n="hint">برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.</p>
-      <div class="settings">
-        <label>صدا <button id="soundBtnHome" class="ghost" type="button">🔊</button></label>
-        <label>زمان هر نوبت (ثانیه)
+      <div class="settings hidden" id="settingsPanel">
+        <label><span data-i18n="lang">زبان</span>
+          <select id="langSel">
+            <option value="fa">فارسی</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label><span data-i18n="sound">صدا</span> <button id="soundBtnHome" class="ghost" type="button">🔊</button></label>
+        <label><span data-i18n="timeLimit">زمان هر نوبت (ثانیه)</span>
           <select id="timeLimitSel">
             <option value="30">30</option><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="180">180</option><option value="300">300</option>
           </select>
         </label>
-        <label>شروع بازی با تاس
+        <label><span data-i18n="starterRule">شروع بازی با تاس</span>
           <select id="starterRuleSel">
-            <option value="higher" selected>بیشتر</option><option value="lower">کمتر</option>
+            <option value="higher" selected data-i18n="higher">بیشتر</option><option value="lower" data-i18n="lower">کمتر</option>
           </select>
         </label>
       </div>
@@ -47,7 +53,7 @@
       </div>
       <div class="board-wrap">
         <div class="wood-frame">
-          <div class="board" id="board">
+          <div class="board" id="board" dir="ltr">
             <div class="half top" id="topHalf"></div><div class="bar"></div><div class="half bottom" id="bottomHalf"></div>
             <div class="bar-count" id="barCount"></div>
           </div>
@@ -60,7 +66,7 @@
       <div id="roomShare" class="share hidden"></div>
     </section>
     <div id="toast" class="toast hidden"></div>
-    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.12</span></footer>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.13</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

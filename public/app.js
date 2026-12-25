@@ -10,6 +10,7 @@ const translations = {
     subtitle:"بازی کلاسیک آنلاین",welcome:"به تخته‌نرد خوش آمدید",tagline:"یک بازی کلاسیک، همین‌جا در تلگرام",
     playAi:"بازی با هوش مصنوعی",createRoom:"ساخت اتاق آنلاین",join:"ورود",hint:"برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.",
     roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",
+    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
     copied:"کد کپی شد",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق"
@@ -18,12 +19,13 @@ const translations = {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
     playAi:"Play vs AI",createRoom:"Create online room",join:"Join",hint:"Share your room code with a friend to play online.",
     roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",
+    sound:"Sound",timeLimit:"Turn time (seconds)",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
     copied:"Room code copied",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
   }
 };
-let lang = (tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "en";
+let lang = localStorage.getItem('lang') || ((tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "en");
 let soundEnabled = localStorage.getItem('sound') !== 'off';
 let timeLimit = Math.min(300, Math.max(30, Number(localStorage.getItem('timeLimit')) || 90));
 let starterRule = localStorage.getItem('starterRule') === 'lower' ? 'lower' : 'higher';
@@ -109,12 +111,14 @@ function t(key){ return translations[lang][key] || key; }
 function setLanguage(next) {
   lang = next; document.documentElement.lang = lang; document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
-  $("subtitle").textContent = t("subtitle"); $("langBtn").textContent = lang === "fa" ? "EN" : "فا";
+  $("subtitle").textContent = t("subtitle");
+  const brand = $("brandText"); if (brand) brand.textContent = lang === "fa" ? "تخته‌نرد" : "BACKGAMMON";
+  if($("langSel")) $("langSel").value = lang;
   render();
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
-function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
+function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display=""; if($("settingsToggle")) $("settingsToggle").style.display="none"; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
 
 async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo=rollOpening(); gameOverShown=false; gameFinished=false;
@@ -127,7 +131,7 @@ async function startAi(){
   render();
 }
 function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, starterRule }); }
-function joinOnline(){ mode="online"; socket?.emit("joinRoom",{ code:$("roomInput").value, timeLimit }); }
+function joinOnline(){ mode="online"; socket?.emit("joinRoom",{ code:$("roomInput").value, timeLimit, starterRule }); }
 
 function activeState(){
   if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
@@ -151,6 +155,10 @@ function render(){
     $("status").textContent = lang==="fa" ? `تاس شروع: شما ${me} — حریف ${them}` : `Opening roll: you ${me} — opponent ${them}`;
   } else $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
   $("rollBtn").disabled=gameFinished || (mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0));
+  const turnsForBtns = legalTurns(s, s.turn);
+  const canAct = myTurn() && !gameFinished && !animating && !rolling;
+  $("barBtn").disabled = !canAct || !turnsForBtns.some(seq => seq[0]?.from === "bar");
+  $("offBtn").disabled = !canAct || selected === null || !turnsForBtns.some(seq => seq[0]?.from === selected && seq[seq.length - 1]?.to === "off");
   const initialDice = turnDice.length ? turnDice : (s.dice.length ? s.dice : []);
   const remainingDice = [...s.dice];
   $("dice").className = rolling ? "dice-pair rolling" : "dice-pair";
@@ -278,7 +286,11 @@ function rollLocal(){
   },500);
 }
 
-$("langBtn").onclick=()=>setLanguage(lang==="fa"?"en":"fa");
+const langSel = $("langSel");
+if (langSel) {
+  langSel.value = lang;
+  langSel.onchange = () => { lang = langSel.value === "fa" ? "fa" : "en"; localStorage.setItem('lang', lang); setLanguage(lang); };
+}
 $("aiBtn").onclick=startAi; $("createBtn").onclick=startOnline; $("joinBtn").onclick=joinOnline;
 $("rollBtn").onclick=()=>{
   if(rolling || animating) return;
@@ -286,7 +298,10 @@ $("rollBtn").onclick=()=>{
     if(state.turn===myColor)rollLocal();
   } else socket?.emit("roll");
 };
-$("homeBtn").onclick=showHome;
+$("homeBtn").onclick=()=>{
+  if(mode && !gameFinished && !confirm(lang==="fa" ? "از بازی خارج می‌شوید؟" : "Exit the game?")) return;
+  showHome();
+};
 $("barBtn").onclick=()=>{
   const s=activeState(); if(!s || !myTurn() || !s.dice.length || animating || rolling)return;
   if(legalTurns(s,s.turn).some(seq=>seq[0]?.from==="bar")){ selected="bar"; toast(lang==="fa"?"مهره روی بار انتخاب شد":"Bar selected"); }
@@ -387,6 +402,17 @@ function updateSoundBtnHome(){ if(soundBtnHome) soundBtnHome.textContent = sound
 if(soundBtn){
   soundBtn.onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); updateSoundBtn(); updateSoundBtnHome(); if(soundEnabled) playRollSound(); };
   updateSoundBtn();
+  soundBtn.style.display = "none";
+}
+const settingsToggle = $("settingsToggle");
+if(settingsToggle){
+  settingsToggle.onclick = () => {
+    const panel = $("settingsPanel");
+    if(!panel) return;
+    const open = panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !open);
+    settingsToggle.textContent = open ? "←" : "⚙";
+  };
 }
 if(soundBtnHome){
   soundBtnHome.onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); updateSoundBtn(); updateSoundBtnHome(); if(soundEnabled) playRollSound(); };
