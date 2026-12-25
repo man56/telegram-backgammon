@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
 import {
-  createInitialState, legalTurns, applyTurn, rollDice, getWinner
+  createInitialState, legalTurns, applyTurn, rollDice, rollOpening, getWinner
 } from "./public/game.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +57,11 @@ function publicRoom(room) {
     players: room.players.map(p => p ? {
       id: p.id, name: p.name, color: p.color, connected: p.connected
     } : null),
-    status: room.status
+    status: room.status,
+    timeLimit: room.timeLimit,
+    deadline: room.deadline,
+    opening: room.opening,
+    starterRule: room.starterRule
   };
 }
 function emitRoom(room) {
@@ -75,14 +79,16 @@ io.on("connection", socket => {
   const user = socket.data.user;
   const displayName = String(user.first_name || user.username || "Player").slice(0, 24);
 
-  socket.on("createRoom", () => {
+  socket.on("createRoom", (payload) => {
+    const timeLimit = Math.min(300, Math.max(30, Number(payload?.timeLimit) || 90));
+    const starterRule = payload?.starterRule === "lower" ? "lower" : "higher";
     let code;
     do { code = crypto.randomBytes(3).toString("hex").toUpperCase(); } while (rooms.has(code));
     const room = {
       code, state: createInitialState(), players: [
         { id: socket.id, name: displayName, color: 1, connected: true }, null
       ],
-      status: "waiting"
+      status: "waiting", timeLimit, starterRule, deadline: null, opening: null
     };
     rooms.set(code, room);
     socket.join(code);
@@ -90,14 +96,21 @@ io.on("connection", socket => {
     emitRoom(room);
   });
 
-  socket.on("joinRoom", rawCode => {
-    const code = String(rawCode || "").trim().toUpperCase();
+  socket.on("joinRoom", (raw) => {
+    const code = String(typeof raw === "object" ? raw?.code : raw || "").trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) return fail(socket, "Room not found.");
     if (room.players.some(p => p?.id === socket.id)) return;
     if (room.players[1] || room.status === "finished") return fail(socket, "Room is full or finished.");
+    const joinerLimit = Math.min(300, Math.max(30, Number(raw?.timeLimit) || room.timeLimit));
+    room.timeLimit = Math.min(room.timeLimit, joinerLimit);
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
     room.status = "playing";
+    const op = rollOpening();
+    room.opening = op;
+    room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
+    room.state.dice = [];
+    room.deadline = Date.now() + room.timeLimit * 1000;
     socket.join(code);
     emitRoom(room);
   });
@@ -111,7 +124,8 @@ io.on("connection", socket => {
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();
     room.state.dice = dice;
-    if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; }
+    if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.timeLimit * 1000; }
+    else room.deadline = null;
     emitRoom(room);
   });
 
@@ -129,10 +143,28 @@ io.on("connection", socket => {
     const winner = getWinner(room.state);
     if (winner) {
       room.status = "finished";
+      room.deadline = null;
       setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+    } else {
+      room.deadline = Date.now() + room.timeLimit * 1000;
     }
     emitRoom(room);
     if (winner) io.to(room.code).emit("gameOver", winner);
+  });
+
+  socket.on("forfeit", () => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing") return;
+    const index = playerIndex(room, socket.id);
+    const color = index === 0 ? 1 : -1;
+    if (color !== room.state.turn) return;
+    if (room.deadline && Date.now() < room.deadline) return;
+    room.status = "finished";
+    room.deadline = null;
+    const winner = -color;
+    emitRoom(room);
+    io.to(room.code).emit("gameOver", winner);
+    setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
   });
 
   socket.on("disconnect", () => {
@@ -147,6 +179,18 @@ io.on("connection", socket => {
 });
 
 server.listen(PORT, "0.0.0.0", () => console.log(`Backgammon server listening on ${PORT}`));
+setInterval(() => {
+  for (const room of [...rooms.values()]) {
+    if (room.status !== "playing" || !room.deadline) continue;
+    if (Date.now() < room.deadline) continue;
+    const winner = -room.state.turn;
+    room.status = "finished";
+    room.deadline = null;
+    emitRoom(room);
+    io.to(room.code).emit("gameOver", winner);
+    setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+  }
+}, 1000);
 
 // Telegram bot: reply to /start <code> with a Web App button that opens the game in that room.
 const APP_URL = process.env.APP_URL || "https://telegram-backgammon-aepi.onrender.com";

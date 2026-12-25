@@ -6,6 +6,11 @@ export function createInitialState() {
   points[0] = -2; points[11] = -5; points[16] = -3; points[18] = -5;
   return { points, bar: { "1": 0, "-1": 0 }, off: { "1": 0, "-1": 0 }, turn: 1, dice: [] };
 }
+export function rollOpening(random = Math.random) {
+  let w, b;
+  do { w = 1 + Math.floor(random() * 6); b = 1 + Math.floor(random() * 6); } while (w === b);
+  return { white: w, black: b };
+}
 export function rollDice(random = Math.random) {
   const a = 1 + Math.floor(random() * 6), b = 1 + Math.floor(random() * 6);
   return a === b ? [a, a, a, a] : [a, b];
