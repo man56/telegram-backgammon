@@ -88,9 +88,9 @@ function endGame(room, winnerColor) {
     io.to(room.code).emit("gameOver", winnerColor);
     setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
   } else {
+    const st = createInitialState(); st.turn = winnerColor;
+    room.state = st;
     room.opening = null;
-    room.state = createInitialState();
-    room.state.turn = winnerColor;
     room.state.dice = [];
     room.status = "playing";
     room.deadline = Date.now() + room.timeLimit * 1000;
@@ -107,11 +107,12 @@ io.on("connection", socket => {
     const starterRule = payload?.starterRule === "lower" ? "lower" : "higher";
     let code;
     do { code = crypto.randomBytes(3).toString("hex").toUpperCase(); } while (rooms.has(code));
+    const st = createInitialState(); st.turn = 0;
     const room = {
-      code, state: createInitialState(), players: [
+      code, state: st, players: [
         { id: socket.id, name: displayName, color: 1, connected: true }, null
       ],
-      status: "waiting",     timeLimit, starterRule, deadline: null, opening: null,
+      status: "waiting",     timeLimit, starterRule, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
       scores: [0, 0]
     };
@@ -142,11 +143,10 @@ io.on("connection", socket => {
     }
     room.botMessages = [];
     botMessages.delete(code);
-    const op = rollOpening();
-    room.opening = op;
-    room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
+    room.opening = { white: null, black: null };
+    room.state.turn = 0;
     room.state.dice = [];
-    room.deadline = Date.now() + room.timeLimit * 1000;
+    room.deadline = null;
     socket.join(code);
     emitRoom(room);
   });
@@ -156,6 +156,22 @@ io.on("connection", socket => {
     if (!room || room.status !== "playing") return fail(socket, "Game is not ready.");
     const index = playerIndex(room, socket.id);
     const color = index === 0 ? 1 : -1;
+    if (room.opening && (room.opening.white === null || room.opening.black === null)) {
+      if (color === 1 && room.opening.white !== null) return fail(socket, "Already rolled.");
+      if (color === -1 && room.opening.black !== null) return fail(socket, "Already rolled.");
+      const die = rollDice()[0];
+      if (color === 1) room.opening.white = die; else room.opening.black = die;
+      if (room.opening.white !== null && room.opening.black !== null) {
+        if (room.opening.white === room.opening.black) {
+          room.opening.white = null; room.opening.black = null;
+        } else {
+          room.state.turn = (room.starterRule === "higher" ? room.opening.white > room.opening.black : room.opening.white < room.opening.black) ? 1 : -1;
+          room.deadline = Date.now() + room.timeLimit * 1000;
+        }
+      }
+      emitRoom(room);
+      return;
+    }
     if (color !== room.state.turn) return fail(socket, "It is not your turn.");
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();

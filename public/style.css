@@ -38,3 +38,24 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 .home.settings-mode .hero,.home.settings-mode .hint,.home.settings-mode .home-actions{display:none}
 .home.settings-mode .settings{display:grid}
+
+.app.theme-ocean .wood-frame{border-color:#154360}
+.app.theme-ocean .bar{background:linear-gradient(90deg,#1f618d,#5dade2,#154360)}
+.app.theme-forest .wood-frame{border-color:#145a32}
+.app.theme-forest .bar{background:linear-gradient(90deg,#1e8449,#7dcea0,#145a32)}
+
+.app.theme-dark .board{background:linear-gradient(90deg,#2b2b2b,#1a1a1a 48%,#333)}
+.app.theme-dark .wood-frame{background:linear-gradient(135deg,#1a1a1a,#000 30%,#2a2a2a 70%,#000);border-color:#444}
+.app.theme-dark .top .point:nth-child(odd) .triangle,.app.theme-dark .bottom .point:nth-child(even) .triangle{background:#555}
+.app.theme-dark .top .point:nth-child(even) .triangle,.app.theme-dark .bottom .point:nth-child(odd) .triangle{background:#222}
+.app.theme-dark .checker.white{background:radial-gradient(circle at 35% 30%,#ddd,#999);border-color:#bbb}
+.app.theme-dark .checker.black{background:radial-gradient(circle at 35% 30%,#444,#000);border-color:#666}
+.app.theme-dark .bar{background:linear-gradient(90deg,#222,#555,#222)}
+
+.app.theme-girly .board{background:linear-gradient(90deg,#f8bbd0,#fce4ec 48%,#f48fb1)}
+.app.theme-girly .wood-frame{background:linear-gradient(135deg,#ec407a,#ad1457 30%,#f06292 70%,#880e4f);border-color:#ad1457}
+.app.theme-girly .top .point:nth-child(odd) .triangle,.app.theme-girly .bottom .point:nth-child(even) .triangle{background:#ec407a}
+.app.theme-girly .top .point:nth-child(even) .triangle,.app.theme-girly .bottom .point:nth-child(odd) .triangle{background:#fce4ec}
+.app.theme-girly .checker.white{background:radial-gradient(circle at 35% 30%,#fff,#fce4ec);border-color:#f8bbd0}
+.app.theme-girly .checker.black{background:radial-gradient(circle at 35% 30%,#ad1457,#880e4f);border-color:#f06292}
+.app.theme-girly .bar{background:linear-gradient(90deg,#ad1457,#f06292,#ad1457)}

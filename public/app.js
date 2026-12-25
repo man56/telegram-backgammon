@@ -34,9 +34,11 @@ let theme = localStorage.getItem('theme') || 'classic';
 function applyTheme(){
   const app = document.querySelector('.app');
   if(!app) return;
-  app.classList.remove('theme-ocean','theme-forest');
+  app.classList.remove('theme-ocean','theme-forest','theme-dark','theme-girly');
   if(theme === 'ocean') app.classList.add('theme-ocean');
   if(theme === 'forest') app.classList.add('theme-forest');
+  if(theme === 'dark') app.classList.add('theme-dark');
+  if(theme === 'girly') app.classList.add('theme-girly');
 }
 let matchTarget = 1;
 let matchScore = { me:0, opp:0 };
@@ -155,14 +157,10 @@ function showGame(){ $("home").classList.add("hidden"); $("game").classList.remo
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
 
 async function startAi(){
-  mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo=rollOpening(); gameOverShown=false; gameFinished=false;
+  mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo={white:null,black:null}; gameOverShown=false; gameFinished=false;
   matchTarget = matchWins; matchScore = { me:0, opp:0 };
-  state.turn = (starterRule==="higher" ? openingInfo.white>openingInfo.black : openingInfo.white<openingInfo.black) ? 1 : -1;
-  state.dice=[]; turnDice=[];
+  state.turn=0; state.dice=[]; turnDice=[];
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
-  render();
-  if(state.turn!==myColor) setTimeout(aiMove,700);
-  else startTurnTimer();
   render();
 }
 function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, starterRule, matchWins }); }
@@ -196,11 +194,15 @@ function render(){
   const timerEl = $("timer");
   if (timerEl) timerEl.textContent = (dl && roomState?.status!=="finished" && mode!=="online" || (dl && mode==="online" && roomState?.status==="playing")) ? fmtTime(dl - Date.now()) : "";
   if (op && !s.dice.length && !s.off["1"] && !s.off["-1"] && !s.bar["1"] && !s.bar["-1"] && s.points[23]===2 && s.points[0]===-2) {
-    const me = myColor===1 ? op.white : op.black;
-    const them = myColor===1 ? op.black : op.white;
+    const me = myColor===1 ? (op.white ?? "–") : (op.black ?? "–");
+    const them = myColor===1 ? (op.black ?? "–") : (op.white ?? "–");
     $("status").textContent = lang==="fa" ? `تاس شروع: شما ${me} — حریف ${them}` : `Opening roll: you ${me} — opponent ${them}`;
   } else $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
-  $("rollBtn").disabled=gameFinished || (mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0));
+  const aiOpening = mode==="ai" && openingPending() && ((myColor===1 && openingInfo?.white===null) || (myColor===-1 && openingInfo?.black===null));
+  const onlineOpening = mode==="online" && roomState?.status==="playing" && roomState?.opening && ((myColor===1 && roomState.opening.white===null) || (myColor===-1 && roomState.opening.black===null));
+  $("rollBtn").disabled = gameFinished || (mode==="online"
+    ? (roomState?.status!=="playing" || s.dice.length>0 || (!myTurn() && !onlineOpening))
+    : (!aiOpening && (s.turn!==myColor || s.dice.length>0)));
   const turnsForBtns = legalTurns(s, s.turn);
   const canAct = myTurn() && !gameFinished && !animating && !rolling;
   $("barBtn").disabled = !canAct || !turnsForBtns.some(seq => seq[0]?.from === "bar");
@@ -346,6 +348,45 @@ async function aiMove(){
     }
   } else if(state.turn===myColor) startTurnTimer();
 }
+function openingPending(){
+  return !!openingInfo && (openingInfo.white===null || openingInfo.black===null);
+}
+function resolveOpening(){
+  if(!openingInfo || openingInfo.white===null || openingInfo.black===null) return;
+  if(openingInfo.white===openingInfo.black){
+    openingInfo.white=null; openingInfo.black=null;
+    toast(lang==="fa"?"تساوی! دوباره بیندازید":"Tie! Roll again");
+    render();
+    return;
+  }
+  state.turn = (starterRule==="higher" ? openingInfo.white > openingInfo.black : openingInfo.white < openingInfo.black) ? 1 : -1;
+  state.dice=[]; turnDice=[]; deadline=null;
+  render();
+  if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
+}
+function aiOpeningRoll(){
+  if(myColor===1) openingInfo.black = 1 + Math.floor(Math.random()*6);
+  else openingInfo.white = 1 + Math.floor(Math.random()*6);
+  playRollSound();
+  resolveOpening();
+  render();
+}
+function rollOpeningLocal(){
+  if(rolling || animating || !openingPending()) return;
+  if(myColor===1 && openingInfo.white!==null) return;
+  if(myColor===-1 && openingInfo.black!==null) return;
+  rolling=true; render();
+  setTimeout(()=>{
+    if(myColor===1) openingInfo.white = 1 + Math.floor(Math.random()*6);
+    else openingInfo.black = 1 + Math.floor(Math.random()*6);
+    playRollSound();
+    rolling=false;
+    render();
+    const oppMissing = (myColor===1 && openingInfo.black===null) || (myColor===-1 && openingInfo.white===null);
+    if(oppMissing) setTimeout(aiOpeningRoll, 600);
+    else resolveOpening();
+  },500);
+}
 function rollLocal(){
   if(!state || state.turn!==myColor || state.dice.length || rolling || animating)return;
   openingInfo=null; clearTurnTimer();
@@ -367,7 +408,8 @@ $("aiBtn").onclick=startAi; $("createBtn").onclick=startOnline; $("joinBtn").onc
 $("rollBtn").onclick=()=>{
   if(rolling || animating) return;
   if(mode==="ai"){
-    if(state.turn===myColor)rollLocal();
+    if(openingPending()) rollOpeningLocal();
+    else if(state.turn===myColor) rollLocal();
   } else socket?.emit("roll");
 };
 $("homeBtn").onclick=()=>{
