@@ -28,7 +28,34 @@
         </div>
       </div>
       <p class="hint" data-i18n="hint">برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.</p>
-      <div class="settings hidden" id="settingsPanel">
+      
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="gamebar">
+        <div class="player"><span class="stone white"></span><span id="whiteName">شما</span><small id="whiteWins">0</small><small id="whiteOff">0/15</small></div>
+        <div class="center-info"><div class="turn-row"><b id="turnText">نوبت شما</b> <span id="timer" class="timer"></span></div><small id="roomLabel"></small><small id="matchLabel"></small></div>
+        <div class="player right"><span id="blackName">حریف</span><span class="stone black"></span><small id="blackWins">0</small><small id="blackOff">0/15</small></div>
+      </div>
+      <div class="board-wrap">
+        <div class="wood-frame">
+          <div class="board" id="board" dir="ltr">
+            <div class="half top" id="topHalf"></div><div class="bar"></div><div class="half bottom" id="bottomHalf"></div>
+            <div class="bar-count" id="barCount"></div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="dice-area"><div id="dice" class="dice-pair"><span class="die">–</span><span class="die">–</span></div><button id="rollBtn" class="primary" data-i18n="roll">ریختن تاس</button></div>
+        <div class="move-area"><div id="status" class="status" data-i18n="rollFirst">ابتدا تاس بریزید</div><button id="barBtn" class="ghost" data-i18n="barBtn">Bar</button><button id="offBtn" class="ghost" data-i18n="offBtn">Off</button><button id="undoBtn" class="ghost" data-i18n="undo">برگشت</button><button id="confirmBtn" class="primary" data-i18n="confirm">تأیید</button><div class="cube-row"><span id="cubeLabel" class="cube-label">Cube 1</span><button id="doubleBtn" class="ghost hidden" data-i18n="double">دوبل</button><button id="acceptDoubleBtn" class="ghost hidden" data-i18n="accept">پذیرش</button><button id="declineDoubleBtn" class="ghost hidden" data-i18n="decline">رد</button></div><button id="homeBtn" class="ghost" data-i18n="exit">خروج</button></div>
+      </div>
+      <div id="chatPanel" class="chat hidden">
+        <div class="chat-input-row"><input id="chatInput" placeholder="پیام..."><button id="chatSend" class="ghost" data-i18n="send">ارسال</button></div>
+        <div id="chatMessages" class="chat-messages"></div>
+      </div>
+      <div id="roomShare" class="share hidden"></div>
+    </section>
+<div class="settings hidden" id="settingsPanel">
         <label><span data-i18n="lang">زبان</span>
           <select id="langSel">
             <option value="fa">فارسی</option>
@@ -111,40 +138,8 @@
           <input type="range" id="volumeSel" min="0" max="100" value="50">
         </label>
       </div>
-    </section>
-
-    <section id="game" class="hidden">
-      <div class="gamebar">
-        <div class="player"><span class="stone white"></span><span id="whiteName">شما</span><small id="whiteWins">0</small><small id="whiteOff">0/15</small></div>
-        <div class="center-info"><div class="turn-row"><b id="turnText">نوبت شما</b> <span id="timer" class="timer"></span></div><small id="roomLabel"></small><small id="matchLabel"></small></div>
-        <div class="player right"><span id="blackName">حریف</span><span class="stone black"></span><small id="blackWins">0</small><small id="blackOff">0/15</small></div>
-      </div>
-      <div class="board-wrap">
-        <div class="wood-frame">
-          <div class="board" id="board" dir="ltr">
-            <div class="half top" id="topHalf"></div><div class="bar"></div><div class="half bottom" id="bottomHalf"></div>
-            <div class="bar-count" id="barCount"></div>
-          </div>
-        </div>
-      </div>
-      <div class="controls">
-        <div class="dice-area"><div id="dice" class="dice-pair"><span class="die">–</span><span class="die">–</span></div><button id="rollBtn" class="primary" data-i18n="roll">ریختن تاس</button></div>
-        <div class="move-area"><div id="status" class="status" data-i18n="rollFirst">ابتدا تاس بریزید</div><button id="barBtn" class="ghost" data-i18n="barBtn">Bar</button><button id="offBtn" class="ghost" data-i18n="offBtn">Off</button><button id="homeBtn" class="ghost" data-i18n="exit">خروج</button></div>
-      </div>
-      <div class="cube-row">
-        <span id="cubeLabel" class="cube-label">Cube 1</span>
-        <button id="doubleBtn" class="ghost hidden" data-i18n="double">دوبل</button>
-        <button id="acceptDoubleBtn" class="ghost hidden" data-i18n="accept">پذیرش</button>
-        <button id="declineDoubleBtn" class="ghost hidden" data-i18n="decline">رد</button>
-      </div>
-      <div id="chatPanel" class="chat hidden">
-        <div id="chatMessages" class="chat-messages"></div>
-        <div class="chat-input-row"><input id="chatInput" placeholder="پیام..."><button id="chatSend" class="ghost" data-i18n="send">ارسال</button></div>
-      </div>
-      <div id="roomShare" class="share hidden"></div>
-    </section>
     <div id="toast" class="toast hidden"></div>
-    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.29</span></footer>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.30</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

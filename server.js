@@ -173,6 +173,7 @@ io.on("connection", socket => {
     if (room.players[1]) return fail(socket, "Room is full.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null };
     room.status = "playing";
+    room.deadline = Date.now() + room.rollTimeLimit * 1000;
     const msgs = botMessages.get(code) || [];
     for (const m of msgs) {
       tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
@@ -207,6 +208,7 @@ io.on("connection", socket => {
       if (room.opening.white !== null && room.opening.black !== null) {
         if (room.opening.white === room.opening.black) {
           room.opening.white = null; room.opening.black = null;
+          room.deadline = Date.now() + room.rollTimeLimit * 1000;
         } else {
           room.state.turn = (room.starterRule === "higher" ? room.opening.white > room.opening.black : room.opening.white < room.opening.black) ? 1 : -1;
           room.deadline = Date.now() + room.rollTimeLimit * 1000;
@@ -308,6 +310,12 @@ io.on("connection", socket => {
     if (!msg) return;
     const name = room.players[index]?.name || "Player";
     io.to(room.code).emit("chatMessage", { name, text: msg, color: index === 0 ? 1 : -1 });
+  });
+
+  socket.on("movePreview", (st) => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing") return;
+    socket.to(room.code).emit("movePreview", st || null);
   });
 
   socket.on("disconnect", () => {
