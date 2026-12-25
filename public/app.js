@@ -290,13 +290,20 @@ $("offBtn").onclick=async()=>{
   } else toast(t("invalid"));
 };
 
+const startParam = tg?.initDataUnsafe?.start_param;
+if (startParam && socket) {
+  const join = () => { mode="online"; socket.emit("joinRoom", startParam); };
+  if (socket.connected) join(); else socket.on("connect", join, { once: true });
+}
 if(socket){
   socket.on("connect_error",err=>toast(err.message));
   socket.on("roomCreated",code=>{
     roomCode=code; $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
-    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <button id="copyCode" class="ghost">Copy</button>`;
-    $("copyCode").onclick=()=>navigator.clipboard?.writeText(code).then(()=>toast(t("copied")));
+    const link = `https://t.me/backgomman_bot?startapp=${encodeURIComponent(code)}`;
+    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <a class="ghost" href="${link}" target="_blank">Open link</a> <button id="copyCode" class="ghost">Copy</button>`;
+    const copyBtn = $("copyCode");
+    if (copyBtn) copyBtn.onclick=()=>navigator.clipboard?.writeText(link).then(()=>toast(t("copied")));
   });
   socket.on("roomState",room=>{
     const hadDice = roomState?.state?.dice?.length;
