@@ -136,8 +136,10 @@ io.on("connection", socket => {
     room.timeLimit = Math.min(room.timeLimit, joinerLimit);
     const joinerRollLimit = Math.min(300, Math.max(30, Number(raw?.rollTimeLimit) || room.rollTimeLimit));
     if (joinerRollLimit !== room.rollTimeLimit) return fail(socket, "Both players must agree on roll time.");
-    const joinerTouch = raw?.touchMove === true || raw?.touchMove === "yes";
-    if (joinerTouch !== room.touchMove) return fail(socket, "Both players must agree on touch move.");
+    if (raw?.touchMove !== undefined && raw?.touchMove !== null) {
+      const joinerTouch = raw.touchMove === true || raw.touchMove === "yes";
+      if (joinerTouch !== room.touchMove) return fail(socket, "Both players must agree on touch move.");
+    }
     const joinerStarter = raw?.starterRule === "lower" ? "lower" : (raw?.starterRule === "higher" ? "higher" : room.starterRule);
     if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
     const joinerMatch = Math.min(7, Math.max(1, Number(raw?.matchWins) || room.matchTarget));

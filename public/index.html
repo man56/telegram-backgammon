@@ -31,7 +31,12 @@
             <option value="en">English</option>
           </select>
         </label>
-        <label><span data-i18n="sound">صدا</span> <button id="soundBtnHome" class="ghost" type="button">🔊</button></label>
+        <label><span data-i18n="sound">صدا</span>
+          <select id="soundSel">
+            <option value="on" data-i18n="on">روشن</option>
+            <option value="off" data-i18n="off">خاموش</option>
+          </select>
+        </label>
         <label><span data-i18n="timeLimit">زمان هر نوبت (ثانیه)</span>
           <select id="timeLimitSel">
             <option value="30">30</option><option value="60">60</option><option value="90">90</option><option value="120" selected>120</option><option value="180">180</option><option value="300">300</option>
@@ -91,7 +96,7 @@
       <div id="roomShare" class="share hidden"></div>
     </section>
     <div id="toast" class="toast hidden"></div>
-    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.22</span></footer>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.23</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

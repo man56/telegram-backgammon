@@ -66,3 +66,5 @@ body.theme-dark{background:radial-gradient(circle at 50% 0,#1a1a1a,#000 70%)}
 body.theme-girly{background:radial-gradient(circle at 50% 0,#3a0a2a,#120312 70%)}
 
 .turn-row{display:flex;justify-content:center;align-items:center;gap:8px}
+
+.settings select{width:132px}
