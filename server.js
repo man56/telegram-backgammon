@@ -18,12 +18,6 @@ const rooms = new Map();
 
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size }));
-app.get("/config.js", (_req, res) => {
-  res.type("application/javascript").send(`window.APP_CONFIG=${JSON.stringify({
-    authRequired: Boolean(BOT_TOKEN), botConfigured: Boolean(BOT_TOKEN)
-  })};`);
-});
-
 function validateTelegramInitData(initData) {
   if (!BOT_TOKEN) return { ok: true, user: null, dev: true };
   if (!initData || typeof initData !== "string") return { ok: false };
@@ -63,8 +57,7 @@ function publicRoom(room) {
     players: room.players.map(p => p ? {
       id: p.id, name: p.name, color: p.color, connected: p.connected
     } : null),
-    status: room.status,
-    lastRoll: room.lastRoll
+    status: room.status
   };
 }
 function emitRoom(room) {
@@ -72,6 +65,9 @@ function emitRoom(room) {
 }
 function playerIndex(room, socketId) {
   return room.players.findIndex(p => p?.id === socketId);
+}
+function findRoomBySocket(socketId) {
+  return [...rooms.values()].find(r => r.players.some(p => p?.id === socketId));
 }
 function fail(socket, message) { socket.emit("gameError", message); }
 
@@ -86,7 +82,7 @@ io.on("connection", socket => {
       code, state: createInitialState(), players: [
         { id: socket.id, name: displayName, color: 1, connected: true }, null
       ],
-      status: "waiting", lastRoll: null
+      status: "waiting"
     };
     rooms.set(code, room);
     socket.join(code);
@@ -107,7 +103,7 @@ io.on("connection", socket => {
   });
 
   socket.on("roll", () => {
-    const room = [...rooms.values()].find(r => r.players.some(p => p?.id === socket.id));
+    const room = findRoomBySocket(socket.id);
     if (!room || room.status !== "playing") return fail(socket, "Game is not ready.");
     const index = playerIndex(room, socket.id);
     const color = index === 0 ? 1 : -1;
@@ -115,13 +111,12 @@ io.on("connection", socket => {
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();
     room.state.dice = dice;
-    room.lastRoll = dice;
     if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; }
     emitRoom(room);
   });
 
   socket.on("playTurn", sequence => {
-    const room = [...rooms.values()].find(r => r.players.some(p => p?.id === socket.id));
+    const room = findRoomBySocket(socket.id);
     if (!room || room.status !== "playing") return fail(socket, "Game is not ready.");
     const index = playerIndex(room, socket.id);
     const color = index === 0 ? 1 : -1;

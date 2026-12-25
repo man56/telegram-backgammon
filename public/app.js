@@ -50,7 +50,7 @@ function playRollSound() {
     src.onended = () => ctx.close();
   } catch (e) {}
 }
-let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null, chosenTurn = null;
+let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null;
 
 function t(key){ return translations[lang][key] || key; }
 function setLanguage(next) {
@@ -61,7 +61,7 @@ function setLanguage(next) {
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; chosenTurn=null; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; }
 
 function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); playRollSound();
@@ -78,7 +78,6 @@ function render(){
   const s=activeState(); if(!s)return;
   $("whiteOff").textContent=`${s.off["1"]}/15`; $("blackOff").textContent=`${s.off["-1"]}/15`;
   $("barCount").textContent=`${lang==="fa"?"بار":"BAR"}  ${s.bar["1"]} | ${s.bar["-1"]}`;
-  const player=s.turn===1 ? $("whiteName").textContent : $("blackName").textContent;
   $("turnText").textContent = t(myTurn() ? "yourTurn" : "opponentTurn");
   $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
   $("rollBtn").disabled=mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0);
@@ -89,7 +88,7 @@ function render(){
     $("blackName").textContent=roomState.players[1]?.name || "Black";
   }
 }
-function pointElement(index, half, visualIndex, s){
+function pointElement(index, half, s){
   const el=document.createElement("div"); el.className="point"; el.dataset.point=index;
   const tri=document.createElement("div"); tri.className="triangle";
   const stack=document.createElement("div"); stack.className="stack";
@@ -107,8 +106,8 @@ function pointElement(index, half, visualIndex, s){
 function renderBoard(s){
   const top=$("topHalf"), bottom=$("bottomHalf");
   top.innerHTML=""; bottom.innerHTML="";
-  for(let i=12;i<=23;i++) top.append(pointElement(i,"top",i-12,s));
-  for(let i=11;i>=0;i--) bottom.append(pointElement(i,"bottom",11-i,s));
+  for(let i=12;i<=23;i++) top.append(pointElement(i,"top",s));
+  for(let i=11;i>=0;i--) bottom.append(pointElement(i,"bottom",s));
   top.style.gridTemplateColumns="repeat(12,1fr)";
   bottom.style.gridTemplateColumns="repeat(12,1fr)";
   const turns = s.dice.length ? legalTurns(s,s.turn) : [];
@@ -128,8 +127,8 @@ function onPoint(index){
   }
   const options=turns.filter(seq=>seq[0]?.from===selected && seq[0]?.to===index);
   if(options.length){
-    chosenTurn=options.sort((a,b)=>b.length-a.length)[0];
-    commitTurn(chosenTurn); selected=null; chosenTurn=null; return;
+    const chosenTurn=options.sort((a,b)=>b.length-a.length)[0];
+    commitTurn(chosenTurn); selected=null; return;
   }
   if(turns.some(seq=>seq[0]?.from===index)){selected=index;render();}else{selected=null;render();}
 }
