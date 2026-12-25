@@ -152,7 +152,7 @@ function setLanguage(next) {
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display=""; if($("settingsToggle")) $("settingsToggle").style.display="none"; }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const actions=document.querySelector(".home-actions"); if(actions) actions.classList.remove("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
 
 async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo=rollOpening(); gameOverShown=false; gameFinished=false;
@@ -176,6 +176,11 @@ function activeState(){
 function myTurn(){ return mode==="ai" ? state.turn===myColor : roomState?.state?.turn===myColor; }
 
 function render(){
+  const whiteWinsEl=$("whiteWins"), blackWinsEl=$("blackWins");
+  if(whiteWinsEl){
+    if(mode==="ai"){ whiteWinsEl.textContent=String(myColor===1?matchScore.me:matchScore.opp); blackWinsEl.textContent=String(myColor===1?matchScore.opp:matchScore.me); }
+    else if(mode==="online" && roomState){ whiteWinsEl.textContent=String(roomState.scores?.[0]??0); blackWinsEl.textContent=String(roomState.scores?.[1]??0); }
+  }
   const s=activeState(); if(!s)return;
   $("whiteOff").textContent=`${s.off["1"]}/15`; $("blackOff").textContent=`${s.off["-1"]}/15`;
   $("barCount").textContent=`${lang==="fa"?"بار":"BAR"}  ${s.bar["1"]} | ${s.bar["-1"]}`;
@@ -293,8 +298,8 @@ async function endTurn(){
         toast(winner===myColor?t("youWin"):t("youLose"));
       } else {
         toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
-        state=createInitialState(); openingInfo=rollOpening();
-        state.turn=(starterRule==="higher"?openingInfo.white>openingInfo.black:openingInfo.white<openingInfo.black)?1:-1;
+        state=createInitialState(); openingInfo=null;
+        state.turn=winner===myColor?myColor:-myColor;
         state.dice=[]; turnDice=[]; pendingState=null; pendingMoves=[]; selected=null; deadline=null;
         render();
         if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
@@ -333,8 +338,8 @@ async function aiMove(){
       toast(winner===myColor?t("youWin"):t("youLose"));
     } else {
       toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
-      state=createInitialState(); openingInfo=rollOpening();
-      state.turn=(starterRule==="higher"?openingInfo.white>openingInfo.black:openingInfo.white<openingInfo.black)?1:-1;
+      state=createInitialState(); openingInfo=null;
+      state.turn=winner===myColor?myColor:-myColor;
       state.dice=[]; turnDice=[]; deadline=null;
       render();
       if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
@@ -349,6 +354,7 @@ function rollLocal(){
   setTimeout(()=>{
     rolling=false; render();
     if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); if(state.turn===myColor) startTurnTimer(); }
+    else if(state.turn===myColor) startTurnTimer();
   },500);
 }
 
@@ -446,7 +452,7 @@ if(socket){
     const hadDice = roomState?.state?.dice?.length;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
     if(!hadDice && room.state.dice?.length){
-      turnDice=[...room.state.dice]; openingInfo=room.opening || openingInfo; playRollSound();
+      turnDice=[...room.state.dice]; openingInfo=room.opening; playRollSound();
       if(room.state.turn===myColor){ pendingState=cloneState(room.state); pendingMoves=[]; selected=null; }
       rolling=true; render();
       setTimeout(()=>{ rolling=false; render(); },500);
@@ -459,7 +465,7 @@ if(socket){
     render();
   });
   socket.on("gameError",msg=>{ toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
-  socket.on("gameOver",winner=>toast(winner===myColor?t("youWin"):t("youLose")));
+  socket.on("gameOver",winner=>{ gameFinished=true; deadline=null; toast(winner===myColor?t("youWin"):t("youLose")); if($("status")) $("status").textContent = winner===myColor?t("youWin"):t("youLose"); render(); });
 }
 const soundBtn = $("soundBtn");
 function updateSoundBtn(){ if(soundBtn) soundBtn.textContent = soundEnabled ? "🔊" : "🔇"; }
@@ -474,11 +480,11 @@ const settingsToggle = $("settingsToggle");
 if(settingsToggle){
   settingsToggle.onclick = () => {
     const panel = $("settingsPanel");
-    const actions = document.querySelector(".home-actions");
+    const home = $("home");
     if(!panel) return;
     const open = panel.classList.contains("hidden");
     panel.classList.toggle("hidden", !open);
-    if (actions) actions.classList.toggle("hidden", open);
+    if (home) home.classList.toggle("settings-mode", open);
     settingsToggle.textContent = open ? "←" : "⚙";
   };
 }

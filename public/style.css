@@ -35,3 +35,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .app.theme-forest .top .point:nth-child(even) .triangle,.app.theme-forest .bottom .point:nth-child(odd) .triangle{background:#d5f5e3}
 .app.theme-forest .checker.white{background:radial-gradient(circle at 35% 30%,#f9f9f9,#d5f5e3);border-color:#abebc6}
 .app.theme-forest .checker.black{background:radial-gradient(circle at 35% 30%,#145a32,#0b5345);border-color:#7dcea0}
+
+.home.settings-mode .hero,.home.settings-mode .hint,.home.settings-mode .home-actions{display:none}
+.home.settings-mode .settings{display:grid}

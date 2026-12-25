@@ -88,10 +88,9 @@ function endGame(room, winnerColor) {
     io.to(room.code).emit("gameOver", winnerColor);
     setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
   } else {
-    const op = rollOpening();
-    room.opening = op;
+    room.opening = null;
     room.state = createInitialState();
-    room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
+    room.state.turn = winnerColor;
     room.state.dice = [];
     room.status = "playing";
     room.deadline = Date.now() + room.timeLimit * 1000;
@@ -162,7 +161,7 @@ io.on("connection", socket => {
     const dice = rollDice();
     room.state.dice = dice;
     if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.timeLimit * 1000; }
-    else room.deadline = null;
+    else room.deadline = Date.now() + room.timeLimit * 1000;
     emitRoom(room);
   });
 
