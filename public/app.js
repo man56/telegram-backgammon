@@ -31,33 +31,69 @@ function playRollSound() {
   if (!AudioContext) return;
   try {
     const ctx = new AudioContext();
-    const duration = 0.55;
+    const duration = 0.7;
     const bufferSize = Math.floor(ctx.sampleRate * duration);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.18));
-    for (let k = 0; k < 7; k++) {
-      const start = Math.floor(Math.random() * bufferSize * 0.7);
-      const len = Math.floor(ctx.sampleRate * 0.018);
-      for (let j = 0; j < len && start + j < bufferSize; j++) data[start + j] += (Math.random() * 2 - 1) * 0.7 * Math.exp(-j / (ctx.sampleRate * 0.006));
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.22));
+    for (let k = 0; k < 9; k++) {
+      const start = Math.floor(Math.random() * bufferSize * 0.6);
+      const len = Math.floor(ctx.sampleRate * 0.025);
+      for (let j = 0; j < len && start + j < bufferSize; j++) data[start + j] += (Math.random() * 2 - 1) * 0.9 * Math.exp(-j / (ctx.sampleRate * 0.008));
     }
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 700;
     const gain = ctx.createGain();
-    gain.gain.value = 0.28;
-    src.connect(gain); gain.connect(ctx.destination);
+    gain.gain.value = 0.45;
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
     src.start();
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = "sine"; thud.frequency.value = 110;
+    thudGain.gain.setValueAtTime(0.35, ctx.currentTime);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    thud.connect(thudGain); thudGain.connect(ctx.destination);
+    thud.start(); thud.stop(ctx.currentTime + 0.18);
     src.onended = () => ctx.close();
   } catch (e) {}
 }
 let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null;
 let pendingState = null, pendingMoves = [], turnDice = [];
+let rolling = false, animating = false;
 function cloneState(s){ return s ? { points:[...s.points], bar:{...s.bar}, off:{...s.off}, turn:s.turn, dice:[...s.dice] } : null; }
 function applyMove(st, move, player){
   const next = applyOne(st, move, player);
   const idx = next.dice.indexOf(move.die);
   if (idx >= 0) next.dice.splice(idx, 1);
   return next;
+}
+function sleep(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+async function animateMove(from, to, player){
+  const board = document.querySelector('.board');
+  if(!board) return;
+  const srcEl = from === 'bar' ? document.querySelector('.bar') : document.querySelector(`.point[data-point="${from}"]`);
+  let dstEl = null;
+  if (to === 'off') dstEl = document.getElementById('offBtn');
+  else if (typeof to === 'number') dstEl = document.querySelector(`.point[data-point="${to}"]`);
+  if(!srcEl || !dstEl) return;
+  const boardRect = board.getBoundingClientRect();
+  const sRect = srcEl.getBoundingClientRect();
+  const dRect = dstEl.getBoundingClientRect();
+  const size = 24;
+  const token = document.createElement('div');
+  token.className = `move-token ${player === 1 ? 'white' : 'black'}`;
+  token.style.width = size + 'px';
+  token.style.height = size + 'px';
+  token.style.left = (sRect.left - boardRect.left + sRect.width/2 - size/2) + 'px';
+  token.style.top = (sRect.top - boardRect.top + sRect.height/2 - size/2) + 'px';
+  board.appendChild(token);
+  void token.offsetWidth;
+  token.style.left = (dRect.left - boardRect.left + dRect.width/2 - size/2) + 'px';
+  token.style.top = (dRect.top - boardRect.top + dRect.height/2 - size/2) + 'px';
+  await sleep(1000);
+  token.remove();
 }
 
 function t(key){ return translations[lang][key] || key; }
@@ -71,9 +107,12 @@ function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remo
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); }
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; }
 
-function startAi(){
+async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
+  rolling=true; render();
+  await sleep(1000);
+  rolling=false; render();
   if(!legalTurns(state,state.turn).length){ state.dice=[]; state.turn=-state.turn; turnDice=[]; }
   if(state.turn!==myColor) setTimeout(aiMove,500);
   render();
@@ -97,13 +136,16 @@ function render(){
   $("rollBtn").disabled=mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0);
   const initialDice = turnDice.length ? turnDice : (s.dice.length ? s.dice : []);
   const remainingDice = [...s.dice];
-  $("dice").innerHTML = initialDice.length
-    ? initialDice.map(d => {
-        const idx = remainingDice.indexOf(d);
-        if (idx >= 0) { remainingDice.splice(idx, 1); return `<span class="die">${d}</span>`; }
-        return `<span class="die used">${d}</span>`;
-      }).join("")
-    : `<span class="die">–</span><span class="die">–</span>`;
+  $("dice").className = rolling ? "dice-pair rolling" : "dice-pair";
+  $("dice").innerHTML = rolling
+    ? `<span class="die">–</span><span class="die">–</span>`
+    : (initialDice.length
+      ? initialDice.map(d => {
+          const idx = remainingDice.indexOf(d);
+          if (idx >= 0) { remainingDice.splice(idx, 1); return `<span class="die">${d}</span>`; }
+          return `<span class="die used">${d}</span>`;
+        }).join("")
+      : `<span class="die">–</span><span class="die">–</span>`);
   renderBoard(s);
   if(mode==="online" && roomState){
     $("whiteName").textContent=roomState.players[0]?.name || "White";
@@ -139,8 +181,8 @@ function renderBoard(s){
     if (possible.has(i)) el.classList.add("target");
   });
 }
-function onPoint(index){
-  const s=activeState(); if(!s || !myTurn() || !s.dice.length)return;
+async function onPoint(index){
+  const s=activeState(); if(!s || !myTurn() || !s.dice.length || animating || rolling)return;
   const turns=legalTurns(s,s.turn);
   if(selected===null){
     const fromChoices=new Set(turns.map(seq=>seq[0]?.from));
@@ -150,14 +192,17 @@ function onPoint(index){
   const options=turns.filter(seq=>seq[0]?.from===selected && seq[0]?.to===index);
   if(options.length){
     const move=options[0][0];
+    animating=true;
+    await animateMove(move.from, move.to, s.turn);
+    animating=false;
     pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
-    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) endTurn();
+    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
     return;
   }
   if(turns.some(seq=>seq[0]?.from===index)){selected=index;render();}else{selected=null;render();}
 }
-function endTurn(){
+async function endTurn(){
   if(mode==="online"){ socket.emit("playTurn",pendingMoves); }
   else {
     let next=cloneState(state);
@@ -170,41 +215,63 @@ function endTurn(){
     else if(state.turn!==myColor) setTimeout(aiMove,650);
   }
   pendingState=null; pendingMoves=[]; selected=null; turnDice=[];
+  render();
 }
-function aiMove(){
+async function aiMove(){
   if(!state || state.turn===myColor)return;
-  if(!state.dice.length){ state.dice=rollDice(); turnDice=[...state.dice]; playRollSound(); }
+  if(!state.dice.length){ state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
+    rolling=true; render(); await sleep(1000); rolling=false; render();
+  }
   const turn=chooseAiTurn(state);
-  if(turn.length) state=applyTurn(state,turn,state.turn); else {state.dice=[];state.turn=-state.turn;}
+  if(turn.length){
+    for(const move of turn){
+      animating=true;
+      await animateMove(move.from, move.to, state.turn);
+      animating=false;
+      state=applyMove(state, move, state.turn);
+      render();
+    }
+    state.dice=[]; state.turn=-state.turn;
+  } else { state.dice=[]; state.turn=-state.turn; }
+  turnDice=[];
   render();
   const winner=getWinner(state);
   if(winner)toast(winner===myColor?t("youWin"):t("youLose"));
+  else if(state.turn===myColor && !state.dice.length){ /* wait for human roll */ }
 }
 function rollLocal(){
-  if(!state || state.turn!==myColor || state.dice.length)return;
-  state.dice=rollDice(); turnDice=[...state.dice]; pendingState=cloneState(state); pendingMoves=[]; selected=null; playRollSound(); render();
-  if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); }
+  if(!state || state.turn!==myColor || state.dice.length || rolling || animating)return;
+  state.dice=rollDice(); turnDice=[...state.dice]; pendingState=cloneState(state); pendingMoves=[]; selected=null; playRollSound();
+  rolling=true; render();
+  setTimeout(()=>{
+    rolling=false; render();
+    if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); }
+  },1000);
 }
 
 $("langBtn").onclick=()=>setLanguage(lang==="fa"?"en":"fa");
 $("aiBtn").onclick=startAi; $("createBtn").onclick=startOnline; $("joinBtn").onclick=joinOnline;
 $("rollBtn").onclick=()=>{
+  if(rolling || animating) return;
   if(mode==="ai"){
     if(state.turn===myColor)rollLocal();
   } else socket?.emit("roll");
 };
 $("homeBtn").onclick=showHome;
 $("barBtn").onclick=()=>{
-  const s=activeState(); if(!s || !myTurn() || !s.dice.length)return;
+  const s=activeState(); if(!s || !myTurn() || !s.dice.length || animating || rolling)return;
   if(legalTurns(s,s.turn).some(seq=>seq[0]?.from==="bar")){ selected="bar"; toast(lang==="fa"?"مهره روی بار انتخاب شد":"Bar selected"); }
 };
-$("offBtn").onclick=()=>{
-  const s=activeState(); if(!s || selected===null || !myTurn())return;
+$("offBtn").onclick=async()=>{
+  const s=activeState(); if(!s || selected===null || !myTurn() || animating || rolling)return;
   const options=legalTurns(s,s.turn).filter(seq=>seq[0]?.from===selected && seq[0]?.to==="off");
   if(options.length){
     const move=options[0][0];
+    animating=true;
+    await animateMove(move.from, move.to, s.turn);
+    animating=false;
     pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
-    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) endTurn();
+    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
   } else toast(t("invalid"));
 };
@@ -223,6 +290,8 @@ if(socket){
     if(!hadDice && room.state.dice?.length){
       turnDice=[...room.state.dice]; playRollSound();
       if(room.state.turn===myColor){ pendingState=cloneState(room.state); pendingMoves=[]; selected=null; }
+      rolling=true; render();
+      setTimeout(()=>{ rolling=false; render(); },1000);
     }
     if(room.state.turn!==myColor){ pendingState=null; pendingMoves=[]; selected=null; turnDice=[]; }
     if(!roomCode)roomCode=room.code;

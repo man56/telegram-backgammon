@@ -11,3 +11,9 @@
 .top .stack .checker,.bottom .stack .checker{margin:0;margin-bottom:-2px}
 
 .die.used{opacity:0.35;text-decoration:line-through;filter:grayscale(1)}
+
+.dice-pair.rolling .die{animation:dieSpin .18s linear infinite}
+@keyframes dieSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.move-token{position:absolute;z-index:20;border-radius:50%;border:2px solid #d7c5a5;box-shadow:0 2px 3px #0008;pointer-events:none;transition:left 1s linear,top 1s linear}
+.move-token.white{background:radial-gradient(circle at 35% 30%,#fff5d8,#b8a17b);border-color:#f5e4bd}
+.move-token.black{background:radial-gradient(circle at 35% 30%,#777,#111);border-color:#b9a17c}
