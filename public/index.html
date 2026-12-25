@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#25170f">
+  <title>تخته‌نرد | Backgammon</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/config.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div><div class="brand">تخته‌نرد <span>BACKGAMMON</span></div><div class="sub" id="subtitle">بازی کلاسیک آنلاین</div></div>
+      <button id="langBtn" class="ghost">EN</button>
+    </header>
+
+    <section id="home" class="panel home">
+      <div class="hero"><div class="hero-icon">⚄</div><h1 data-i18n="welcome">به تخته‌نرد خوش آمدید</h1><p data-i18n="tagline">یک بازی کلاسیک، همین‌جا در تلگرام</p></div>
+      <div class="home-actions">
+        <button id="aiBtn" class="primary" data-i18n="playAi">بازی با هوش مصنوعی</button>
+        <button id="createBtn" class="secondary" data-i18n="createRoom">ساخت اتاق آنلاین</button>
+        <div class="join-row"><input id="roomInput" maxlength="6" placeholder="کد اتاق / Room code"><button id="joinBtn" class="secondary" data-i18n="join">ورود</button></div>
+      </div>
+      <p class="hint" data-i18n="hint">برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.</p>
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="gamebar">
+        <div class="player"><span class="stone white"></span><span id="whiteName">شما</span><small id="whiteOff">0/15</small></div>
+        <div class="center-info"><b id="turnText">نوبت شما</b><small id="roomLabel"></small></div>
+        <div class="player right"><span id="blackName">حریف</span><span class="stone black"></span><small id="blackOff">0/15</small></div>
+      </div>
+      <div class="board-wrap">
+        <div class="wood-frame">
+          <div class="board" id="board">
+            <div class="half top" id="topHalf"></div><div class="bar"></div><div class="half bottom" id="bottomHalf"></div>
+            <div class="bar-count" id="barCount"></div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="dice-area"><div id="dice" class="dice-pair"><span class="die">–</span><span class="die">–</span></div><button id="rollBtn" class="primary" data-i18n="roll">ریختن تاس</button></div>
+        <div class="move-area"><div id="status" class="status" data-i18n="rollFirst">ابتدا تاس بریزید</div><button id="barBtn" class="ghost">Bar</button><button id="offBtn" class="ghost">Off</button><button id="homeBtn" class="ghost" data-i18n="exit">خروج</button></div>
+      </div>
+      <div id="roomShare" class="share hidden"></div>
+    </section>
+    <div id="toast" class="toast hidden"></div>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span></footer>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
