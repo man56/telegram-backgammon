@@ -136,12 +136,12 @@ io.on("connection", socket => {
     if (joinerMatch !== room.matchTarget) return fail(socket, "Both players must agree on match length.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
     room.status = "playing";
-    if (Array.isArray(room.botMessages)) {
-      for (const m of room.botMessages) {
-        tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
-      }
-      room.botMessages = [];
+    const msgs = Array.isArray(room.botMessages) ? room.botMessages : (botMessages.get(code) || []);
+    for (const m of msgs) {
+      tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
     }
+    room.botMessages = [];
+    botMessages.delete(code);
     const op = rollOpening();
     room.opening = op;
     room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
