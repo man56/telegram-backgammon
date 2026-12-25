@@ -350,11 +350,14 @@ async function pollTelegram() {
     const code = (m[1] || "").trim().toUpperCase();
     if (!code) continue;
     const url = `${APP_URL}/?room=${encodeURIComponent(code)}`;
+    const isFa = String(msg?.from?.language_code || "").startsWith("fa");
+    const text = isFa ? `اتاق ${code} آماده است.\n${url}` : `Room ${code} is ready.\n${url}`;
+    const btnText = isFa ? "ورود به بازی" : "Join game";
     const sent = await tgApi("sendMessage", {
       chat_id: msg.chat.id,
-      text: `اتاق ${code} آماده است.\n${url}`,
+      text,
       reply_markup: {
-        inline_keyboard: [[{ text: "ورود به بازی", web_app: { url } }]]
+        inline_keyboard: [[{ text: btnText, web_app: { url } }]]
       }
     });
     if (sent?.result?.message_id) {

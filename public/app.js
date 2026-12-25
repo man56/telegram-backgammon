@@ -13,7 +13,7 @@ const translations = {
     sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",highlight:"نمایش حرکات مجاز",aiDifficulty:"سختی هوش مصنوعی",easy:"آسان",medium:"متوسط",hard:"سخت",doubling:"کیوب دوبل",chat:"چت داخل بازی",notify:"اعلان نوبت",volume:"بلندی صدا",double:"دوبل",accept:"پذیرش",decline:"رد",send:"ارسال",cube:"کیوب",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
-    copied:"کد کپی شد",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق"
+    copied:"کد کپی شد",copy:"کپی",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق"
   },
   en: {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
@@ -22,7 +22,7 @@ const translations = {
     sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",highlight:"Show legal moves",aiDifficulty:"AI difficulty",easy:"Easy",medium:"Medium",hard:"Hard",doubling:"Doubling cube",chat:"In-game chat",notify:"Turn notify",volume:"Sound volume",double:"Double",accept:"Accept",decline:"Decline",send:"Send",cube:"Cube",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
-    copied:"Room code copied",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
+    copied:"Room code copied",copy:"Copy",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
   }
 };
 let lang = localStorage.getItem('lang') || ((tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "en");
@@ -527,7 +527,7 @@ if(socket){
     roomCode=code; localStorage.setItem('lastRoomCode', code); $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
     const link = `https://t.me/backgomman_bot?start=${encodeURIComponent(code)}`;
-    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <button id="copyCode" class="ghost">Copy</button> <button id="sendCode" class="ghost">Send</button>`;
+    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <button id="copyCode" class="ghost">${t("copy")}</button> <button id="sendCode" class="ghost">${t("send")}</button>`;
     const copyBtn = $("copyCode");
     if (copyBtn) copyBtn.onclick=()=>navigator.clipboard?.writeText(link).then(()=>toast(t("copied")));
     const sendBtn = $("sendCode");
