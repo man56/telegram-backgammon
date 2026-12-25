@@ -8,6 +8,9 @@
 .half .point:nth-child(7) .triangle{margin-inline-start:8px}
 .top .stack{top:6px;flex-direction:column}
 .bottom .stack{bottom:6px;flex-direction:column-reverse}
+
+.top .point{justify-content:flex-start}
+.bottom .point{justify-content:flex-end}
 .top .stack .checker,.bottom .stack .checker{margin:0;margin-bottom:-2px}
 
 .die.used{opacity:0.35;text-decoration:line-through;filter:grayscale(1)}
