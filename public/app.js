@@ -251,7 +251,8 @@ function render(){
     declineBtn.classList.toggle("hidden", !offered);
   }
   const chatPanel = $("chatPanel");
-  if (chatPanel) chatPanel.classList.toggle("hidden", !(chatEnabled && mode === "online"));
+  const hasOpponent = mode === "online" && roomState?.status === "playing";
+  if (chatPanel) chatPanel.classList.toggle("hidden", !(chatEnabled && hasOpponent));
   renderBoard(s);
   if(mode==="online" && roomState){
     $("whiteName").textContent=roomState.players[0]?.name || "White";
