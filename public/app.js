@@ -121,7 +121,7 @@ function pointElement(index, half, s){
     stack.append(c);
   }
   if(count>5){const label=document.createElement("span");label.className="count";label.textContent=count;stack.append(label);}
-  if(half==="top"){el.append(stack,tri);}else{el.append(tri,stack);}
+  if(half==="top"){el.append(tri,stack);}else{el.append(stack,tri);}
   el.addEventListener("click",()=>onPoint(index));
   return el;
 }
