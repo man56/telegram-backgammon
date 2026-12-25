@@ -92,7 +92,7 @@ async function animateMove(from, to, player){
   void token.offsetWidth;
   token.style.left = (dRect.left - boardRect.left + dRect.width/2 - size/2) + 'px';
   token.style.top = (dRect.top - boardRect.top + dRect.height/2 - size/2) + 'px';
-  await sleep(1000);
+  await sleep(500);
   token.remove();
 }
 
@@ -111,7 +111,7 @@ async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
   rolling=true; render();
-  await sleep(1000);
+  await sleep(500);
   rolling=false; render();
   if(!legalTurns(state,state.turn).length){ state.dice=[]; state.turn=-state.turn; turnDice=[]; }
   if(state.turn!==myColor) setTimeout(aiMove,500);
@@ -189,13 +189,20 @@ async function onPoint(index){
     if(fromChoices.has(index)){selected=index;render();}
     return;
   }
-  const options=turns.filter(seq=>seq[0]?.from===selected && seq[0]?.to===index);
+  const options=turns.filter(seq=>{
+    if(seq[0]?.from!==selected) return false;
+    const last=seq[seq.length-1];
+    if(last?.to!==index) return false;
+    return seq.every((m,i)=> i===0 || m.from===seq[i-1].to);
+  });
   if(options.length){
-    const move=options[0][0];
+    const seq=options[0];
     animating=true;
-    await animateMove(move.from, move.to, s.turn);
+    for(const move of seq) await animateMove(move.from, move.to, s.turn);
     animating=false;
-    pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
+    let st=s;
+    for(const move of seq){ st=applyMove(st,move,s.turn); pendingMoves.push(move); }
+    pendingState=st; selected=null;
     if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
     return;
@@ -220,7 +227,7 @@ async function endTurn(){
 async function aiMove(){
   if(!state || state.turn===myColor)return;
   if(!state.dice.length){ state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
-    rolling=true; render(); await sleep(1000); rolling=false; render();
+    rolling=true; render(); await sleep(500); rolling=false; render();
   }
   const turn=chooseAiTurn(state);
   if(turn.length){
@@ -246,7 +253,7 @@ function rollLocal(){
   setTimeout(()=>{
     rolling=false; render();
     if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); }
-  },1000);
+  },500);
 }
 
 $("langBtn").onclick=()=>setLanguage(lang==="fa"?"en":"fa");
@@ -264,13 +271,20 @@ $("barBtn").onclick=()=>{
 };
 $("offBtn").onclick=async()=>{
   const s=activeState(); if(!s || selected===null || !myTurn() || animating || rolling)return;
-  const options=legalTurns(s,s.turn).filter(seq=>seq[0]?.from===selected && seq[0]?.to==="off");
+  const options=legalTurns(s,s.turn).filter(seq=>{
+    if(seq[0]?.from!==selected) return false;
+    const last=seq[seq.length-1];
+    if(last?.to!=="off") return false;
+    return seq.every((m,i)=> i===0 || m.from===seq[i-1].to);
+  });
   if(options.length){
-    const move=options[0][0];
+    const seq=options[0];
     animating=true;
-    await animateMove(move.from, move.to, s.turn);
+    for(const move of seq) await animateMove(move.from, move.to, s.turn);
     animating=false;
-    pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
+    let st=s;
+    for(const move of seq){ st=applyMove(st,move,s.turn); pendingMoves.push(move); }
+    pendingState=st; selected=null;
     if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
   } else toast(t("invalid"));
@@ -291,7 +305,7 @@ if(socket){
       turnDice=[...room.state.dice]; playRollSound();
       if(room.state.turn===myColor){ pendingState=cloneState(room.state); pendingMoves=[]; selected=null; }
       rolling=true; render();
-      setTimeout(()=>{ rolling=false; render(); },1000);
+      setTimeout(()=>{ rolling=false; render(); },500);
     }
     if(room.state.turn!==myColor){ pendingState=null; pendingMoves=[]; selected=null; turnDice=[]; }
     if(!roomCode)roomCode=room.code;
