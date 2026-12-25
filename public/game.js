@@ -131,9 +131,10 @@ export function getWinner(state) {
   if (state.off["-1"] >= 15) return -1;
   return null;
 }
-export function chooseAiTurn(state) {
+export function chooseAiTurn(state, difficulty = "medium") {
   const turns = legalTurns(state, state.turn);
   if (!turns.length) return [];
+  if (difficulty === "easy") return turns[Math.floor(Math.random() * turns.length)];
   const score = seq => {
     let s = Math.random() * 0.1;
     let temp = state;
@@ -148,5 +149,14 @@ export function chooseAiTurn(state) {
     const pip = temp.points.reduce((sum,n,i) => sum + Math.abs(n) * (state.turn === 1 ? i + 1 : 24 - i), 0);
     return s - pip * 0.015;
   };
+  if (difficulty === "hard") {
+    // Prefer highest score without tiny randomness
+    let best = turns[0], bestScore = score(turns[0]);
+    for (let i = 1; i < turns.length; i++) {
+      const s = score(turns[i]);
+      if (s > bestScore) { best = turns[i]; bestScore = s; }
+    }
+    return best;
+  }
   return turns.sort((a,b) => score(b) - score(a))[0];
 }

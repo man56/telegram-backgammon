@@ -68,3 +68,11 @@ body.theme-girly{background:radial-gradient(circle at 50% 0,#3a0a2a,#120312 70%)
 .turn-row{display:flex;justify-content:center;align-items:center;gap:8px}
 
 .settings select{width:132px}
+
+.cube-row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.cube-label{font-weight:bold}
+.chat{border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px;margin-top:8px;background:rgba(0,0,0,.2)}
+.chat-messages{max-height:120px;overflow:auto;margin-bottom:6px;font-size:13px}
+.chat-line{margin:2px 0}
+.chat-input-row{display:flex;gap:6px}
+.chat-input-row input{flex:1}

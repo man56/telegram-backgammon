@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
 import {
-  createInitialState, legalTurns, applyTurn, rollDice, rollOpening, getWinner
+  createInitialState, legalTurns, applyTurn, rollDice, getWinner
 } from "./public/game.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -66,7 +66,11 @@ function publicRoom(room) {
     opening: room.opening,
     starterRule: room.starterRule,
     matchTarget: room.matchTarget,
-    scores: room.scores
+    scores: room.scores,
+    doublingCube: room.doublingCube,
+    cubeValue: room.cubeValue,
+    cubeOwner: room.cubeOwner,
+    doubleOffer: room.doubleOffer
   };
 }
 function emitRoom(room) {
@@ -80,8 +84,8 @@ function findRoomBySocket(socketId) {
 }
 function fail(socket, message) { socket.emit("gameError", message); }
 function endGame(room, winnerColor) {
-  const idx = winnerColor === 1 ? 0 : 1;
-  room.scores[idx] = (room.scores[idx] || 0) + 1;
+      const idx = winnerColor === 1 ? 0 : 1;
+  room.scores[idx] = (room.scores[idx] || 0) + (room.cubeValue || 1);
   const target = room.matchTarget || 1;
   if (room.scores[idx] >= target) {
     room.status = "finished";
@@ -96,6 +100,9 @@ function endGame(room, winnerColor) {
     room.state.dice = [];
     room.status = "playing";
     room.deadline = Date.now() + room.rollTimeLimit * 1000;
+    room.cubeValue = 1;
+    room.cubeOwner = null;
+    room.doubleOffer = null;
     emitRoom(room);
   }
 }
@@ -114,11 +121,15 @@ io.on("connection", socket => {
     const st = createInitialState(); st.turn = 0;
     const room = {
       code, state: st, players: [
-        { id: socket.id, name: displayName, color: 1, connected: true }, null
+        { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null }, null
       ],
-      status: "waiting",     timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
+      status: "waiting", timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
-      scores: [0, 0]
+      scores: [0, 0],
+      doublingCube: payload?.doublingCube === true || payload?.doublingCube === "yes",
+      cubeValue: 1,
+      cubeOwner: null,
+      doubleOffer: null
     };
     rooms.set(code, room);
     socket.join(code);
@@ -130,6 +141,15 @@ io.on("connection", socket => {
     const code = String(typeof raw === "object" ? raw?.code : raw || "").trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) return fail(socket, "Room not found.");
+    const reconnectIndex = room.players.findIndex(p => p?.token && p.token === raw?.token);
+    if (reconnectIndex >= 0) {
+      room.players[reconnectIndex].id = socket.id;
+      room.players[reconnectIndex].connected = true;
+      room.players[reconnectIndex].name = displayName;
+      socket.join(code);
+      emitRoom(room);
+      return;
+    }
     if (room.players.some(p => p?.id === socket.id)) return;
     if (room.players[1] || room.status === "finished") return fail(socket, "Room is full or finished.");
     const joinerLimit = Math.min(300, Math.max(30, Number(raw?.timeLimit) || room.timeLimit));
@@ -144,7 +164,11 @@ io.on("connection", socket => {
     if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
     const joinerMatch = Math.min(7, Math.max(1, Number(raw?.matchWins) || room.matchTarget));
     if (joinerMatch !== room.matchTarget) return fail(socket, "Both players must agree on match length.");
-    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
+    if (raw?.doublingCube !== undefined && raw?.doublingCube !== null) {
+      const joinerDc = raw.doublingCube === true || raw.doublingCube === "yes";
+      if (joinerDc !== room.doublingCube) return fail(socket, "Both players must agree on doubling cube.");
+    }
+    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null };
     room.status = "playing";
     const msgs = botMessages.get(code) || [];
     for (const m of msgs) {
@@ -227,6 +251,52 @@ io.on("connection", socket => {
     if (index < 0) return;
     const winner = index === 0 ? -1 : 1;
     endGame(room, winner);
+  });
+
+  socket.on("doubleOffer", () => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing" || !room.doublingCube) return;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    const color = index === 0 ? 1 : -1;
+    if (color !== room.state.turn) return;
+    if (room.state.dice?.length) return;
+    if (room.doubleOffer) return;
+    if (room.cubeOwner !== null && room.cubeOwner !== color) return;
+    room.doubleOffer = color;
+    emitRoom(room);
+    io.to(room.code).emit("doubleOffered", color);
+  });
+
+  socket.on("doubleResponse", (accept) => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing" || !room.doubleOffer) return;
+    const acceptorColor = -room.doubleOffer;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    const color = index === 0 ? 1 : -1;
+    if (color !== acceptorColor) return;
+    if (accept) {
+      room.cubeValue = (room.cubeValue || 1) * 2;
+      room.cubeOwner = acceptorColor;
+      room.doubleOffer = null;
+      emitRoom(room);
+    } else {
+      const offerer = room.doubleOffer;
+      room.doubleOffer = null;
+      endGame(room, offerer);
+    }
+  });
+
+  socket.on("chat", (text) => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing") return;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    const msg = String(text || "").trim().slice(0, 200);
+    if (!msg) return;
+    const name = room.players[index]?.name || "Player";
+    io.to(room.code).emit("chatMessage", { name, text: msg, color: index === 0 ? 1 : -1 });
   });
 
   socket.on("disconnect", () => {

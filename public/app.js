@@ -1,4 +1,4 @@
-import { createInitialState, legalTurns, applyTurn, applyOne, rollDice, chooseAiTurn, getWinner } from "./game.js";
+import { createInitialState, legalTurns, applyOne, rollDice, chooseAiTurn, getWinner } from "./game.js";
 
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -10,7 +10,7 @@ const translations = {
     subtitle:"بازی کلاسیک آنلاین",welcome:"به تخته‌نرد خوش آمدید",tagline:"یک بازی کلاسیک، همین‌جا در تلگرام",
     playAi:"بازی با هوش مصنوعی",createRoom:"ساخت اتاق آنلاین",join:"ورود",hint:"برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.",
     roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",
-    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",
+    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",highlight:"نمایش حرکات مجاز",aiDifficulty:"سختی هوش مصنوعی",easy:"آسان",medium:"متوسط",hard:"سخت",doubling:"کیوب دوبل",chat:"چت داخل بازی",notify:"اعلان نوبت",volume:"بلندی صدا",double:"دوبل",accept:"پذیرش",decline:"رد",send:"ارسال",cube:"کیوب",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
     copied:"کد کپی شد",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق"
@@ -19,7 +19,7 @@ const translations = {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
     playAi:"Play vs AI",createRoom:"Create online room",join:"Join",hint:"Share your room code with a friend to play online.",
     roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",
-    sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",
+    sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",highlight:"Show legal moves",aiDifficulty:"AI difficulty",easy:"Easy",medium:"Medium",hard:"Hard",doubling:"Doubling cube",chat:"In-game chat",notify:"Turn notify",volume:"Sound volume",double:"Double",accept:"Accept",decline:"Decline",send:"Send",cube:"Cube",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
     copied:"Room code copied",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
@@ -33,6 +33,13 @@ let starterRule = localStorage.getItem('starterRule') === 'lower' ? 'lower' : 'h
 let matchWins = Math.min(7, Math.max(1, Number(localStorage.getItem('matchWins')) || 1));
 let theme = localStorage.getItem('theme') || 'classic';
 let touchMove = localStorage.getItem('touchMove') === 'yes';
+let highlightMoves = localStorage.getItem('highlightMoves') !== 'no';
+let aiDifficulty = localStorage.getItem('aiDifficulty') || 'medium';
+let doublingCubeEnabled = localStorage.getItem('doublingCube') === 'yes';
+let chatEnabled = localStorage.getItem('chat') !== 'no';
+let notifyEnabled = localStorage.getItem('notify') !== 'no';
+let soundVolume = Math.min(1, Math.max(0, Number(localStorage.getItem('soundVolume')) || 0.5));
+const playerToken = localStorage.getItem('playerToken') || (() => { const v = (crypto?.randomUUID?.() || Math.random().toString(36).slice(2)); localStorage.setItem('playerToken', v); return v; })();
 function applyTheme(){
   const app = document.querySelector('.app');
   if(!app) return;
@@ -70,13 +77,13 @@ function playRollSound() {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass"; filter.frequency.value = 700;
     const gain = ctx.createGain();
-    gain.gain.value = 0.45;
+    gain.gain.value = 0.45 * soundVolume;
     src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
     src.start();
     const thud = ctx.createOscillator();
     const thudGain = ctx.createGain();
     thud.type = "sine"; thud.frequency.value = 110;
-    thudGain.gain.setValueAtTime(0.35, ctx.currentTime);
+    thudGain.gain.setValueAtTime(0.35 * soundVolume, ctx.currentTime);
     thudGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
     thud.connect(thudGain); thudGain.connect(ctx.destination);
     thud.start(); thud.stop(ctx.currentTime + 0.18);
@@ -139,7 +146,7 @@ function playIntroMusic() {
       osc.frequency.value = freq;
       const start = i * step;
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.18, start + 0.01);
+      gain.gain.linearRampToValueAtTime(0.18 * soundVolume, start + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
       osc.connect(gain); gain.connect(ctx.destination);
       osc.start(start); osc.stop(start + 0.14);
@@ -168,8 +175,8 @@ async function startAi(){
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
   render();
 }
-function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, rollTimeLimit, touchMove, starterRule, matchWins }); }
-function joinOnline(){ mode="online"; socket?.emit("joinRoom",{ code:$("roomInput").value, timeLimit, rollTimeLimit, touchMove, starterRule, matchWins }); }
+function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken }); }
+function joinOnline(){ mode="online"; const code = $("roomInput").value; socket?.emit("joinRoom",{ code, timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken }); }
 
 function activeState(){
   if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
@@ -198,7 +205,8 @@ function render(){
   const op = mode==="online" ? roomState?.opening : openingInfo;
   const dl = mode==="online" ? roomState?.deadline : deadline;
   const timerEl = $("timer");
-  if (timerEl) timerEl.textContent = (dl && roomState?.status!=="finished" && mode!=="online" || (dl && mode==="online" && roomState?.status==="playing")) ? fmtTime(dl - Date.now()) : "";
+  const showTimer = !!dl && (mode !== "online" ? roomState?.status !== "finished" : roomState?.status === "playing");
+  if (timerEl) timerEl.textContent = showTimer ? fmtTime(dl - Date.now()) : "";
   if (op && op.white !== null && op.black !== null && !s.dice.length && !s.off["1"] && !s.off["-1"] && !s.bar["1"] && !s.bar["-1"] && s.points[23]===2 && s.points[0]===-2) {
     const me = myColor===1 ? (op.white ?? "–") : (op.black ?? "–");
     const them = myColor===1 ? (op.black ?? "–") : (op.white ?? "–");
@@ -225,6 +233,25 @@ function render(){
           return `<span class="die used">${d}</span>`;
         }).join("")
       : `<span class="die">–</span><span class="die">–</span>`);
+  const cubeLabel = $("cubeLabel");
+  if (cubeLabel) {
+    if (mode === "online" && roomState) cubeLabel.textContent = `${t("cube")} ${roomState.cubeValue || 1}`;
+    else cubeLabel.textContent = `${t("cube")} 1`;
+  }
+  const doubleBtn = $("doubleBtn");
+  if (doubleBtn) {
+    const canDouble = mode === "online" && roomState?.status === "playing" && !!roomState?.doublingCube && myTurn() && !(roomState?.state?.dice?.length) && !gameFinished && (roomState?.cubeOwner === null || roomState?.cubeOwner === myColor) && !roomState?.doubleOffer;
+    doubleBtn.classList.toggle("hidden", !canDouble);
+  }
+  const acceptBtn = $("acceptDoubleBtn");
+  const declineBtn = $("declineDoubleBtn");
+  if (acceptBtn && declineBtn) {
+    const offered = mode === "online" && !!roomState?.doubleOffer && roomState.doubleOffer === -myColor;
+    acceptBtn.classList.toggle("hidden", !offered);
+    declineBtn.classList.toggle("hidden", !offered);
+  }
+  const chatPanel = $("chatPanel");
+  if (chatPanel) chatPanel.classList.toggle("hidden", !(chatEnabled && mode === "online"));
   renderBoard(s);
   if(mode==="online" && roomState){
     $("whiteName").textContent=roomState.players[0]?.name || "White";
@@ -255,12 +282,14 @@ function renderBoard(s){
   botPts.forEach((el,idx)=>{ el.style.gridColumn = String(idx<6 ? idx+1 : idx+2); bottom.append(el); });
   top.style.gridTemplateColumns="repeat(6,1fr) 22px repeat(6,1fr)";
   bottom.style.gridTemplateColumns="repeat(6,1fr) 22px repeat(6,1fr)";
-  const turns = s.dice.length ? legalTurns(s,s.turn) : [];
-  const possible = new Set(turns.flatMap(seq => seq.length ? [seq[0].from] : []).filter(x => typeof x === "number"));
-  document.querySelectorAll(".point").forEach(el => {
-    const i = Number(el.dataset.point);
-    if (possible.has(i)) el.classList.add("target");
-  });
+  if (highlightMoves) {
+    const turns = s.dice.length ? legalTurns(s,s.turn) : [];
+    const possible = new Set(turns.flatMap(seq => seq.length ? [seq[0].from] : []).filter(x => typeof x === "number"));
+    document.querySelectorAll(".point").forEach(el => {
+      const i = Number(el.dataset.point);
+      if (possible.has(i)) el.classList.add("target");
+    });
+  }
 }
 async function onPoint(index){
   const s=activeState(); if(gameFinished || !s || !myTurn() || !s.dice.length || animating || rolling)return;
@@ -327,7 +356,7 @@ async function aiMove(){
   if(!state.dice.length){ state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
     rolling=true; render(); await sleep(500); rolling=false; render();
   }
-  const turn=chooseAiTurn(state);
+  const turn=chooseAiTurn(state, aiDifficulty);
   if(turn.length){
     for(const move of turn){
       animating=true;
@@ -416,6 +445,21 @@ $("rollBtn").onclick=()=>{
     else if(state.turn===myColor) rollLocal();
   } else socket?.emit("roll");
 };
+const doubleBtnEl = $("doubleBtn");
+if (doubleBtnEl) doubleBtnEl.onclick = () => socket?.emit("doubleOffer");
+const acceptDoubleBtnEl = $("acceptDoubleBtn");
+if (acceptDoubleBtnEl) acceptDoubleBtnEl.onclick = () => socket?.emit("doubleResponse", true);
+const declineDoubleBtnEl = $("declineDoubleBtn");
+if (declineDoubleBtnEl) declineDoubleBtnEl.onclick = () => socket?.emit("doubleResponse", false);
+const chatSendBtn = $("chatSend");
+if (chatSendBtn) chatSendBtn.onclick = () => {
+  const input = $("chatInput");
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  socket?.emit("chat", text);
+  input.value = "";
+};
 $("homeBtn").onclick=()=>{
   if(mode && !gameFinished && !confirm(lang==="fa" ? "از بازی خارج می‌شوید؟" : "Exit the game?")) return;
   if(mode==="online" && !gameFinished) socket?.emit("leaveGame");
@@ -464,11 +508,11 @@ function getStartParam() {
 }
 let pendingJoinCode = getStartParam();
 function attemptJoin() {
-  const code = pendingJoinCode || getStartParam();
+  const code = pendingJoinCode || getStartParam() || localStorage.getItem('lastRoomCode');
   if (!code || !socket) return;
   pendingJoinCode = code;
   mode = "online";
-  socket.emit("joinRoom", code);
+  socket.emit("joinRoom", { code, timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken });
 }
 if (socket) {
   if (socket.connected) attemptJoin();
@@ -480,7 +524,7 @@ if (socket) {
 if(socket){
   socket.on("connect_error",err=>toast(err.message));
   socket.on("roomCreated",code=>{
-    roomCode=code; $("roomLabel").textContent=`${t("room")} ${code}`;
+    roomCode=code; localStorage.setItem('lastRoomCode', code); $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
     const link = `https://t.me/backgomman_bot?start=${encodeURIComponent(code)}`;
     $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <button id="copyCode" class="ghost">Copy</button> <button id="sendCode" class="ghost">Send</button>`;
@@ -498,7 +542,12 @@ if(socket){
     if (room.status === "finished") gameFinished = true;
     if (room.status === "playing") gameFinished = false;
     const hadDice = roomState?.state?.dice?.length;
+    const prevTurn = roomState?.state?.turn;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
+    if (notifyEnabled && room.status === "playing" && room.state.turn === myColor && prevTurn !== myColor) {
+      if (soundEnabled) playRollSound();
+      try { tg?.HapticFeedback?.impactOccurred?.("medium"); } catch (e) {}
+    }
     if(!hadDice && room.state.dice?.length){
       turnDice=[...room.state.dice]; openingInfo=room.opening; playRollSound();
       if(room.state.turn===myColor){ pendingState=cloneState(room.state); pendingMoves=[]; selected=null; }
@@ -507,6 +556,7 @@ if(socket){
     }
     if(room.state.turn!==myColor){ pendingState=null; pendingMoves=[]; selected=null; turnDice=[]; }
     if(!roomCode)roomCode=room.code;
+    localStorage.setItem('lastRoomCode', room.code);
     if (room.status === "playing" && $("roomShare")) $("roomShare").classList.add("hidden");
     showGame(); $("roomLabel").textContent=`${t("room")} ${room.code}`;
     if(room.status==="waiting")$("status").textContent=t("waiting");
@@ -514,6 +564,20 @@ if(socket){
   });
   socket.on("gameError",msg=>{ toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
   socket.on("gameOver",winner=>{ gameFinished=true; deadline=null; toast(winner===myColor?t("youWin"):t("youLose")); if($("status")) $("status").textContent = winner===myColor?t("youWin"):t("youLose"); render(); });
+  socket.on("chatMessage", msg => {
+    if (!chatEnabled) return;
+    const box = $("chatMessages");
+    if (!box) return;
+    const line = document.createElement("div");
+    line.className = "chat-line";
+    line.textContent = `${msg?.name || ""}: ${msg?.text || ""}`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+  });
+  socket.on("doubleOffered", color => {
+    if (color !== myColor) toast(lang === "fa" ? "حریف دوبل پیشنهاد داد" : "Opponent offered a double");
+    render();
+  });
 }
 const soundBtn = $("soundBtn");
 function updateSoundBtn(){ if(soundBtn) soundBtn.textContent = soundEnabled ? "🔊" : "🔇"; }
@@ -575,6 +639,23 @@ if(soundSel){
   soundSel.value = soundEnabled ? "on" : "off";
   soundSel.onchange = () => { soundEnabled = soundSel.value === "on"; localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); updateSoundBtn(); if (soundEnabled) playRollSound(); };
 }
+const highlightSel = $("highlightSel");
+if (highlightSel) { highlightSel.value = highlightMoves ? "yes" : "no"; highlightSel.onchange = () => { highlightMoves = highlightSel.value === "yes"; localStorage.setItem('highlightMoves', highlightMoves ? "yes" : "no"); render(); };
+}
+const aiDifficultySel = $("aiDifficultySel");
+if (aiDifficultySel) { aiDifficultySel.value = aiDifficulty; aiDifficultySel.onchange = () => { aiDifficulty = aiDifficultySel.value; localStorage.setItem('aiDifficulty', aiDifficulty); };
+}
+const doublingSel = $("doublingSel");
+if (doublingSel) { doublingSel.value = doublingCubeEnabled ? "yes" : "no"; doublingSel.onchange = () => { doublingCubeEnabled = doublingSel.value === "yes"; localStorage.setItem('doublingCube', doublingCubeEnabled ? "yes" : "no"); };
+}
+const chatSel = $("chatSel");
+if (chatSel) { chatSel.value = chatEnabled ? "yes" : "no"; chatSel.onchange = () => { chatEnabled = chatSel.value === "yes"; localStorage.setItem('chat', chatEnabled ? "yes" : "no"); render(); };
+}
+const notifySel = $("notifySel");
+if (notifySel) { notifySel.value = notifyEnabled ? "yes" : "no"; notifySel.onchange = () => { notifyEnabled = notifySel.value === "yes"; localStorage.setItem('notify', notifyEnabled ? "yes" : "no"); };
+}
+const volumeSel = $("volumeSel");
+if (volumeSel) { volumeSel.value = String(Math.round(soundVolume * 100)); volumeSel.oninput = () => { soundVolume = Math.min(1, Math.max(0, Number(volumeSel.value) / 100)); localStorage.setItem('soundVolume', String(soundVolume)); }; }
 setInterval(() => {
   const dl = mode === "online" ? roomState?.deadline : deadline;
   const timerEl = $("timer");
