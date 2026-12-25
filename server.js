@@ -210,6 +210,15 @@ io.on("connection", socket => {
     endGame(room, winner);
   });
 
+  socket.on("leaveGame", () => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "playing") return;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    const winner = index === 0 ? -1 : 1;
+    endGame(room, winner);
+  });
+
   socket.on("disconnect", () => {
     for (const room of [...rooms.values()]) {
       const index = playerIndex(room, socket.id);

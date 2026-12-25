@@ -195,7 +195,7 @@ function render(){
   const dl = mode==="online" ? roomState?.deadline : deadline;
   const timerEl = $("timer");
   if (timerEl) timerEl.textContent = (dl && roomState?.status!=="finished" && mode!=="online" || (dl && mode==="online" && roomState?.status==="playing")) ? fmtTime(dl - Date.now()) : "";
-  if (op && !s.dice.length && !s.off["1"] && !s.off["-1"] && !s.bar["1"] && !s.bar["-1"] && s.points[23]===2 && s.points[0]===-2) {
+  if (op && op.white !== null && op.black !== null && !s.dice.length && !s.off["1"] && !s.off["-1"] && !s.bar["1"] && !s.bar["-1"] && s.points[23]===2 && s.points[0]===-2) {
     const me = myColor===1 ? (op.white ?? "–") : (op.black ?? "–");
     const them = myColor===1 ? (op.black ?? "–") : (op.white ?? "–");
     $("status").textContent = lang==="fa" ? `تاس شروع: شما ${me} — حریف ${them}` : `Opening roll: you ${me} — opponent ${them}`;
@@ -266,21 +266,18 @@ async function onPoint(index){
     if(fromChoices.has(index)){selected=index;render();}
     return;
   }
-  const options=turns.filter(seq=>{
-    if(seq[0]?.from!==selected) return false;
-    const last=seq[seq.length-1];
-    if(last?.to!==index) return false;
-    return seq.every((m,i)=> i===0 || m.from===seq[i-1].to);
-  });
-  if(options.length){
-    const seq=options[0];
-    animating=true;
-    for(const move of seq) await animateMove(move.from, move.to, s.turn);
-    animating=false;
-    let st=s;
-    for(const move of seq){ st=applyMove(st,move,s.turn); pendingMoves.push(move); }
-    pendingState=st; selected=null;
-    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
+  const candidate = turns.find(seq => seq[0]?.from === selected && seq[0]?.to === index);
+  if (candidate) {
+    const move = candidate[0];
+    animating = true;
+    await animateMove(move.from, move.to, s.turn);
+    animating = false;
+    let st = s;
+    st = applyMove(st, move, s.turn);
+    pendingMoves.push(move);
+    pendingState = st;
+    selected = null;
+    if (!legalTurns(pendingState, pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
     return;
   }
@@ -415,6 +412,7 @@ $("rollBtn").onclick=()=>{
 };
 $("homeBtn").onclick=()=>{
   if(mode && !gameFinished && !confirm(lang==="fa" ? "از بازی خارج می‌شوید؟" : "Exit the game?")) return;
+  if(mode==="online" && !gameFinished) socket?.emit("leaveGame");
   showHome();
 };
 $("barBtn").onclick=()=>{
@@ -423,19 +421,15 @@ $("barBtn").onclick=()=>{
 };
 $("offBtn").onclick=async()=>{
   const s=activeState(); if(!s || selected===null || !myTurn() || animating || rolling)return;
-  const options=legalTurns(s,s.turn).filter(seq=>{
-    if(seq[0]?.from!==selected) return false;
-    const last=seq[seq.length-1];
-    if(last?.to!=="off") return false;
-    return seq.every((m,i)=> i===0 || m.from===seq[i-1].to);
-  });
-  if(options.length){
-    const seq=options[0];
+  const candidate = legalTurns(s,s.turn).find(seq => seq[0]?.from === selected && seq[0]?.to === "off");
+  if(candidate){
+    const move = candidate[0];
     animating=true;
-    for(const move of seq) await animateMove(move.from, move.to, s.turn);
+    await animateMove(move.from, move.to, s.turn);
     animating=false;
     let st=s;
-    for(const move of seq){ st=applyMove(st,move,s.turn); pendingMoves.push(move); }
+    st=applyMove(st,move,s.turn);
+    pendingMoves.push(move);
     pendingState=st; selected=null;
     if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) await endTurn();
     else render();
