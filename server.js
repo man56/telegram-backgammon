@@ -20,7 +20,7 @@ app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 function validateTelegramInitData(initData) {
   if (!BOT_TOKEN) return { ok: true, user: null, dev: true };
-  if (!initData || typeof initData !== "string") return { ok: false };
+  if (!initData || typeof initData !== "string" || !initData.trim()) return { ok: true, user: null, guest: true };
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
   if (!hash) return { ok: false };

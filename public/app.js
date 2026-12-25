@@ -290,22 +290,53 @@ $("offBtn").onclick=async()=>{
   } else toast(t("invalid"));
 };
 
-const startParam = tg?.initDataUnsafe?.start_param;
-if (startParam && socket) {
-  const join = () => { mode="online"; socket.emit("joinRoom", startParam); };
-  if (socket.connected) join(); else socket.on("connect", join, { once: true });
+function getRoomCodeFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    for (const key of ["room", "code", "startapp", "tgWebAppStartParam"]) {
+      const v = params.get(key);
+      if (v) return String(v).trim();
+    }
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    for (const key of ["room", "code", "startapp"]) {
+      const v = hash.get(key);
+      if (v) return String(v).trim();
+    }
+  } catch (e) {}
+  return null;
 }
+function getStartParam() {
+  try { if (tg?.initDataUnsafe?.start_param) return String(tg.initDataUnsafe.start_param).trim(); } catch (e) {}
+  return getRoomCodeFromUrl();
+}
+let pendingJoinCode = getStartParam();
+function attemptJoin() {
+  const code = pendingJoinCode || getStartParam();
+  if (!code || !socket) return;
+  pendingJoinCode = code;
+  mode = "online";
+  socket.emit("joinRoom", code);
+}
+if (socket) {
+  if (socket.connected) attemptJoin();
+  else socket.once("connect", attemptJoin);
+  socket.on("connect", () => { if (pendingJoinCode && !roomState) attemptJoin(); });
+  setTimeout(() => { if (pendingJoinCode && !roomState) attemptJoin(); }, 600);
+}
+// clear pending code once joined
 if(socket){
   socket.on("connect_error",err=>toast(err.message));
   socket.on("roomCreated",code=>{
     roomCode=code; $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
     const link = `https://t.me/backgomman_bot?startapp=${encodeURIComponent(code)}`;
-    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <a class="ghost" href="${link}" target="_blank">Open link</a> <button id="copyCode" class="ghost">Copy</button>`;
+    const direct = `https://telegram-backgammon-aepi.onrender.com/?room=${encodeURIComponent(code)}`;
+    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <a class="ghost" href="${link}" target="_blank">Open in Telegram</a> <a class="ghost" href="${direct}" target="_blank">Direct link</a> <button id="copyCode" class="ghost">Copy</button>`;
     const copyBtn = $("copyCode");
     if (copyBtn) copyBtn.onclick=()=>navigator.clipboard?.writeText(link).then(()=>toast(t("copied")));
   });
   socket.on("roomState",room=>{
+    pendingJoinCode = null;
     const hadDice = roomState?.state?.dice?.length;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
     if(!hadDice && room.state.dice?.length){
@@ -320,7 +351,7 @@ if(socket){
     if(room.status==="waiting")$("status").textContent=t("waiting");
     render();
   });
-  socket.on("gameError",msg=>toast(msg));
+  socket.on("gameError",msg=>{ toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
   socket.on("gameOver",winner=>toast(winner===myColor?t("youWin"):t("youLose")));
 }
 const soundBtn = $("soundBtn");
