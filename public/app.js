@@ -23,9 +23,8 @@ const translations = {
     copied:"Room code copied",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
   }
 };
-let lang = (tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "fa";
+let lang = (tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "en";
 let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null, chosenTurn = null;
-let playerNames = null;
 
 function t(key){ return translations[lang][key] || key; }
 function setLanguage(next) {
@@ -37,7 +36,6 @@ function setLanguage(next) {
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); }
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; chosenTurn=null; }
-function cloneState(s){ return JSON.parse(JSON.stringify(s)); }
 
 function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice();
@@ -55,7 +53,7 @@ function render(){
   $("whiteOff").textContent=`${s.off["1"]}/15`; $("blackOff").textContent=`${s.off["-1"]}/15`;
   $("barCount").textContent=`${lang==="fa"?"بار":"BAR"}  ${s.bar["1"]} | ${s.bar["-1"]}`;
   const player=s.turn===1 ? $("whiteName").textContent : $("blackName").textContent;
-  $("turnText").textContent=mode==="ai" ? (s.turn===myColor?t("yourTurn"):t("opponentTurn")) : (s.turn===myColor?t("yourTurn"):t("opponentTurn"));
+  $("turnText").textContent = t(myTurn() ? "yourTurn" : "opponentTurn");
   $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
   $("rollBtn").disabled=mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0);
   $("dice").innerHTML=(s.dice.length ? s.dice : [0,0]).map(d=>`<span class="die">${d||"–"}</span>`).join("");
@@ -81,25 +79,17 @@ function pointElement(index, half, visualIndex, s){
   return el;
 }
 function renderBoard(s){
-  const top=$("topHalf"), bottom=$("bottomHalf"); top.innerHTML="";bottom.innerHTML="";
-  // Top row is points 12..17 from left-to-right, bottom 11..6 from left-to-right.
-  for(let i=12;i<=17;i++)top.append(pointElement(i,"top",i-12,s));
-  for(let i=11;i>=6;i--)bottom.append(pointElement(i,"bottom",11-i,s));
-  // right half is rendered with CSS direction reversal using second half rows
-  // Put remaining points into mirrored sub-board slots by replacing with 12-column grid.
-  top.style.gridTemplateColumns="repeat(6,1fr)";
-  // Add lower/right points as a compact second board segment via point mapping.
-  // Standard visual mapping: top-left 12..17, top-right 18..23; bottom-left 11..6, bottom-right 5..0.
-  // Rebuild using 12 columns in each row; central bar is an overlay.
-  top.innerHTML="";bottom.innerHTML="";
-  for(let i=12;i<=23;i++)top.append(pointElement(i,"top",i-12,s));
-  for(let i=11;i>=0;i--)bottom.append(pointElement(i,"bottom",11-i,s));
-  top.style.gridTemplateColumns="repeat(12,1fr)"; bottom.style.gridTemplateColumns="repeat(12,1fr)";
-  const turns=s.dice.length ? legalTurns(s,s.turn) : [];
-  const possible=new Set(turns.flatMap(seq=>seq.length?[seq[0].from]:[]).filter(x=>x!=="bar"));
-  document.querySelectorAll(".point").forEach(el=>{
-    const i=Number(el.dataset.point);
-    if(possible.has(i))el.classList.add("target");
+  const top=$("topHalf"), bottom=$("bottomHalf");
+  top.innerHTML=""; bottom.innerHTML="";
+  for(let i=12;i<=23;i++) top.append(pointElement(i,"top",i-12,s));
+  for(let i=11;i>=0;i--) bottom.append(pointElement(i,"bottom",11-i,s));
+  top.style.gridTemplateColumns="repeat(12,1fr)";
+  bottom.style.gridTemplateColumns="repeat(12,1fr)";
+  const turns = s.dice.length ? legalTurns(s,s.turn) : [];
+  const possible = new Set(turns.flatMap(seq => seq.length ? [seq[0].from] : []).filter(x => typeof x === "number"));
+  document.querySelectorAll(".point").forEach(el => {
+    const i = Number(el.dataset.point);
+    if (possible.has(i)) el.classList.add("target");
   });
 }
 function onPoint(index){
@@ -136,10 +126,6 @@ function rollLocal(){
   if(!state || state.turn!==myColor || state.dice.length)return;
   state.dice=rollDice(); render();
   if(!legalTurns(state,state.turn).length){state.dice=[];state.turn=-state.turn;render();setTimeout(aiMove,500);}
-}
-function copyRoom(){
-  const url=`https://t.me/${tg?.initDataUnsafe?.bot?.username || ""}`;
-  navigator.clipboard?.writeText(roomCode || url).then(()=>toast(t("copied"))).catch(()=>toast(roomCode));
 }
 
 $("langBtn").onclick=()=>setLanguage(lang==="fa"?"en":"fa");

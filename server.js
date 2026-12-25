@@ -130,18 +130,21 @@ io.on("connection", socket => {
     if (!chosen) return fail(socket, "That move is not legal.");
     room.state = applyTurn(room.state, chosen, room.state.turn);
     const winner = getWinner(room.state);
-    if (winner) room.status = "finished";
+    if (winner) {
+      room.status = "finished";
+      setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+    }
     emitRoom(room);
     if (winner) io.to(room.code).emit("gameOver", winner);
   });
 
   socket.on("disconnect", () => {
-    for (const room of rooms.values()) {
+    for (const room of [...rooms.values()]) {
       const index = playerIndex(room, socket.id);
-      if (index >= 0) {
-        room.players[index].connected = false;
-        emitRoom(room);
-      }
+      if (index < 0) continue;
+      room.players[index].connected = false;
+      if (room.players.every(p => !p || !p.connected)) rooms.delete(room.code);
+      else emitRoom(room);
     }
   });
 });
