@@ -1,4 +1,4 @@
-import { createInitialState, legalTurns, applyTurn, applyOne, rollDice, chooseAiTurn, getWinner, rollOpening } from "./game.js";
+import { createInitialState, legalTurns, applyTurn, applyOne, rollDice, chooseAiTurn, getWinner } from "./game.js";
 
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -35,10 +35,7 @@ function applyTheme(){
   const app = document.querySelector('.app');
   if(!app) return;
   app.classList.remove('theme-ocean','theme-forest','theme-dark','theme-girly');
-  if(theme === 'ocean') app.classList.add('theme-ocean');
-  if(theme === 'forest') app.classList.add('theme-forest');
-  if(theme === 'dark') app.classList.add('theme-dark');
-  if(theme === 'girly') app.classList.add('theme-girly');
+  if(theme !== 'classic') app.classList.add('theme-' + theme);
 }
 let matchTarget = 1;
 let matchScore = { me:0, opp:0 };
@@ -284,6 +281,13 @@ async function onPoint(index){
   }
   if(turns.some(seq=>seq[0]?.from===index)){selected=index;render();}else{selected=null;render();}
 }
+function startNextGame(winnerColor){
+  state = createInitialState();
+  state.turn = winnerColor;
+  state.dice = []; turnDice = []; pendingState = null; pendingMoves = []; selected = null; deadline = null; openingInfo = null;
+  render();
+  if (state.turn !== myColor) setTimeout(aiMove, 700); else startTurnTimer();
+}
 async function endTurn(){
   if(mode==="online"){ socket.emit("playTurn",pendingMoves); }
   else {
@@ -300,11 +304,7 @@ async function endTurn(){
         toast(winner===myColor?t("youWin"):t("youLose"));
       } else {
         toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
-        state=createInitialState(); openingInfo=null;
-        state.turn=winner===myColor?myColor:-myColor;
-        state.dice=[]; turnDice=[]; pendingState=null; pendingMoves=[]; selected=null; deadline=null;
-        render();
-        if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
+        startNextGame(winner);
       }
     }
     else if(state.turn!==myColor) setTimeout(aiMove,650);
@@ -340,11 +340,7 @@ async function aiMove(){
       toast(winner===myColor?t("youWin"):t("youLose"));
     } else {
       toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
-      state=createInitialState(); openingInfo=null;
-      state.turn=winner===myColor?myColor:-myColor;
-      state.dice=[]; turnDice=[]; deadline=null;
-      render();
-      if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
+      startNextGame(winner);
     }
   } else if(state.turn===myColor) startTurnTimer();
 }
@@ -481,10 +477,14 @@ if(socket){
     roomCode=code; $("roomLabel").textContent=`${t("room")} ${code}`;
     $("roomShare").classList.remove("hidden");
     const link = `https://t.me/backgomman_bot?start=${encodeURIComponent(code)}`;
-    const direct = `https://telegram-backgammon-aepi.onrender.com/?room=${encodeURIComponent(code)}`;
-    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <a class="ghost" href="${link}" target="_blank">Open in Telegram</a> <a class="ghost" href="${direct}" target="_blank">Direct link</a> <button id="copyCode" class="ghost">Copy</button>`;
+    $("roomShare").innerHTML=`${t("share")} <strong>${code}</strong> <button id="copyCode" class="ghost">Copy</button> <button id="sendCode" class="ghost">Send</button>`;
     const copyBtn = $("copyCode");
     if (copyBtn) copyBtn.onclick=()=>navigator.clipboard?.writeText(link).then(()=>toast(t("copied")));
+    const sendBtn = $("sendCode");
+    if (sendBtn) sendBtn.onclick=()=>{
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}`;
+      if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl); else window.open(shareUrl, "_blank");
+    };
   });
   socket.on("roomState",room=>{
     pendingJoinCode = null;

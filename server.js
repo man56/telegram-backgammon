@@ -117,7 +117,6 @@ io.on("connection", socket => {
       scores: [0, 0]
     };
     rooms.set(code, room);
-    if (botMessages.has(code)) room.botMessages = botMessages.get(code);
     socket.join(code);
     socket.emit("roomCreated", code);
     emitRoom(room);
@@ -137,11 +136,10 @@ io.on("connection", socket => {
     if (joinerMatch !== room.matchTarget) return fail(socket, "Both players must agree on match length.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
     room.status = "playing";
-    const msgs = Array.isArray(room.botMessages) ? room.botMessages : (botMessages.get(code) || []);
+    const msgs = botMessages.get(code) || [];
     for (const m of msgs) {
       tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
     }
-    room.botMessages = [];
     botMessages.delete(code);
     room.opening = { white: null, black: null };
     room.state.turn = 0;
