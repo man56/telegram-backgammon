@@ -24,6 +24,32 @@ const translations = {
   }
 };
 let lang = (tg?.initDataUnsafe?.user?.language_code || "").startsWith("fa") ? "fa" : "en";
+let soundEnabled = localStorage.getItem('sound') !== 'off';
+function playRollSound() {
+  if (!soundEnabled) return;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  try {
+    const ctx = new AudioContext();
+    const duration = 0.55;
+    const bufferSize = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.18));
+    for (let k = 0; k < 7; k++) {
+      const start = Math.floor(Math.random() * bufferSize * 0.7);
+      const len = Math.floor(ctx.sampleRate * 0.018);
+      for (let j = 0; j < len && start + j < bufferSize; j++) data[start + j] += (Math.random() * 2 - 1) * 0.7 * Math.exp(-j / (ctx.sampleRate * 0.006));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.28;
+    src.connect(gain); gain.connect(ctx.destination);
+    src.start();
+    src.onended = () => ctx.close();
+  } catch (e) {}
+}
 let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null, chosenTurn = null;
 
 function t(key){ return translations[lang][key] || key; }
@@ -38,7 +64,7 @@ function showGame(){ $("home").classList.add("hidden"); $("game").classList.remo
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; chosenTurn=null; }
 
 function startAi(){
-  mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice();
+  mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); playRollSound();
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
   render();
 }
@@ -74,7 +100,7 @@ function pointElement(index, half, visualIndex, s){
     stack.append(c);
   }
   if(count>5){const label=document.createElement("span");label.className="count";label.textContent=count;stack.append(label);}
-  if(half==="top"){el.append(tri,stack);}else{el.append(stack,tri);}
+  if(half==="top"){el.append(stack,tri);}else{el.append(tri,stack);}
   el.addEventListener("click",()=>onPoint(index));
   return el;
 }
@@ -115,7 +141,7 @@ function commitTurn(sequence){
 }
 function aiMove(){
   if(!state || state.turn===myColor)return;
-  if(!state.dice.length) state.dice=rollDice();
+  if(!state.dice.length){ state.dice=rollDice(); playRollSound(); }
   const turn=chooseAiTurn(state);
   if(turn.length) state=applyTurn(state,turn,state.turn); else {state.dice=[];state.turn=-state.turn;}
   render();
@@ -124,7 +150,7 @@ function aiMove(){
 }
 function rollLocal(){
   if(!state || state.turn!==myColor || state.dice.length)return;
-  state.dice=rollDice(); render();
+  state.dice=rollDice(); playRollSound(); render();
   if(!legalTurns(state,state.turn).length){state.dice=[];state.turn=-state.turn;render();setTimeout(aiMove,500);}
 }
 
@@ -156,7 +182,9 @@ if(socket){
     $("copyCode").onclick=()=>navigator.clipboard?.writeText(code).then(()=>toast(t("copied")));
   });
   socket.on("roomState",room=>{
+    const hadDice = roomState?.state?.dice?.length;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
+    if(!hadDice && room.state.dice?.length) playRollSound();
     if(!roomCode)roomCode=room.code;
     showGame(); $("roomLabel").textContent=`${t("room")} ${room.code}`;
     if(room.status==="waiting")$("status").textContent=t("waiting");
@@ -164,5 +192,11 @@ if(socket){
   });
   socket.on("gameError",msg=>toast(msg));
   socket.on("gameOver",winner=>toast(winner===myColor?t("youWin"):t("youLose")));
+}
+const soundBtn = $("soundBtn");
+function updateSoundBtn(){ if(soundBtn) soundBtn.textContent = soundEnabled ? "🔊" : "🔇"; }
+if(soundBtn){
+  soundBtn.onclick = () => { soundEnabled = !soundEnabled; localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); updateSoundBtn(); if(soundEnabled) playRollSound(); };
+  updateSoundBtn();
 }
 setLanguage(lang);
