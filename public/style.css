@@ -22,3 +22,16 @@
 .move-token.black{background:radial-gradient(circle at 35% 30%,#777,#111);border-color:#b9a17c}
 
 button:disabled{opacity:.45;cursor:not-allowed}
+
+.app.theme-ocean .board{background:linear-gradient(90deg,#7fb3d5,#a9cce3 48%,#5dade2)}
+.app.theme-ocean .wood-frame{background:linear-gradient(135deg,#1f618d,#154360 30%,#2874a6 70%,#1b4f72)}
+.app.theme-ocean .top .point:nth-child(odd) .triangle,.app.theme-ocean .bottom .point:nth-child(even) .triangle{background:#1f618d}
+.app.theme-ocean .top .point:nth-child(even) .triangle,.app.theme-ocean .bottom .point:nth-child(odd) .triangle{background:#aed6f1}
+.app.theme-ocean .checker.white{background:radial-gradient(circle at 35% 30%,#eaf2f8,#aed6f1);border-color:#d4e6f1}
+.app.theme-ocean .checker.black{background:radial-gradient(circle at 35% 30%,#1b4f72,#0b2545);border-color:#5dade2}
+.app.theme-forest .board{background:linear-gradient(90deg,#a9dfbf,#d5f5e3 48%,#7dcea0)}
+.app.theme-forest .wood-frame{background:linear-gradient(135deg,#1e8449,#145a32 30%,#239b56 70%,#0b5345)}
+.app.theme-forest .top .point:nth-child(odd) .triangle,.app.theme-forest .bottom .point:nth-child(even) .triangle{background:#1e8449}
+.app.theme-forest .top .point:nth-child(even) .triangle,.app.theme-forest .bottom .point:nth-child(odd) .triangle{background:#d5f5e3}
+.app.theme-forest .checker.white{background:radial-gradient(circle at 35% 30%,#f9f9f9,#d5f5e3);border-color:#abebc6}
+.app.theme-forest .checker.black{background:radial-gradient(circle at 35% 30%,#145a32,#0b5345);border-color:#7dcea0}

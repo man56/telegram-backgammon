@@ -10,7 +10,7 @@ const translations = {
     subtitle:"بازی کلاسیک آنلاین",welcome:"به تخته‌نرد خوش آمدید",tagline:"یک بازی کلاسیک، همین‌جا در تلگرام",
     playAi:"بازی با هوش مصنوعی",createRoom:"ساخت اتاق آنلاین",join:"ورود",hint:"برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.",
     roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",
-    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",
+    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
     copied:"کد کپی شد",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق"
@@ -19,7 +19,7 @@ const translations = {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
     playAi:"Play vs AI",createRoom:"Create online room",join:"Join",hint:"Share your room code with a friend to play online.",
     roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",
-    sound:"Sound",timeLimit:"Turn time (seconds)",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",
+    sound:"Sound",timeLimit:"Turn time (seconds)",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
     copied:"Room code copied",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room"
@@ -29,6 +29,17 @@ let lang = localStorage.getItem('lang') || ((tg?.initDataUnsafe?.user?.language_
 let soundEnabled = localStorage.getItem('sound') !== 'off';
 let timeLimit = Math.min(300, Math.max(30, Number(localStorage.getItem('timeLimit')) || 90));
 let starterRule = localStorage.getItem('starterRule') === 'lower' ? 'lower' : 'higher';
+let matchWins = Math.min(7, Math.max(1, Number(localStorage.getItem('matchWins')) || 1));
+let theme = localStorage.getItem('theme') || 'classic';
+function applyTheme(){
+  const app = document.querySelector('.app');
+  if(!app) return;
+  app.classList.remove('theme-ocean','theme-forest');
+  if(theme === 'ocean') app.classList.add('theme-ocean');
+  if(theme === 'forest') app.classList.add('theme-forest');
+}
+let matchTarget = 1;
+let matchScore = { me:0, opp:0 };
 let deadline = null;
 let openingInfo = null;
 let gameOverShown = false;
@@ -107,6 +118,28 @@ async function animateMove(from, to, player){
   token.remove();
 }
 
+function playIntroMusic() {
+  if (!soundEnabled) return;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  try {
+    const ctx = new AudioContext();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      const start = i * 0.5;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.2, start + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(start); osc.stop(start + 0.5);
+    });
+    setTimeout(() => ctx.close(), 2100);
+  } catch (e) {}
+}
 function t(key){ return translations[lang][key] || key; }
 function setLanguage(next) {
   lang = next; document.documentElement.lang = lang; document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
@@ -114,14 +147,16 @@ function setLanguage(next) {
   $("subtitle").textContent = t("subtitle");
   const brand = $("brandText"); if (brand) brand.textContent = lang === "fa" ? "تخته‌نرد" : "BACKGAMMON";
   if($("langSel")) $("langSel").value = lang;
+  const roomInput = $("roomInput"); if (roomInput) roomInput.placeholder = lang === "fa" ? "کد اتاق" : "Room code";
   render();
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display=""; if($("settingsToggle")) $("settingsToggle").style.display="none"; }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const actions=document.querySelector(".home-actions"); if(actions) actions.classList.remove("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
 
 async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo=rollOpening(); gameOverShown=false; gameFinished=false;
+  matchTarget = matchWins; matchScore = { me:0, opp:0 };
   state.turn = (starterRule==="higher" ? openingInfo.white>openingInfo.black : openingInfo.white<openingInfo.black) ? 1 : -1;
   state.dice=[]; turnDice=[];
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
@@ -130,8 +165,8 @@ async function startAi(){
   else startTurnTimer();
   render();
 }
-function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, starterRule }); }
-function joinOnline(){ mode="online"; socket?.emit("joinRoom",{ code:$("roomInput").value, timeLimit, starterRule }); }
+function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, starterRule, matchWins }); }
+function joinOnline(){ mode="online"; socket?.emit("joinRoom",{ code:$("roomInput").value, timeLimit, starterRule, matchWins }); }
 
 function activeState(){
   if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
@@ -145,6 +180,12 @@ function render(){
   $("whiteOff").textContent=`${s.off["1"]}/15`; $("blackOff").textContent=`${s.off["-1"]}/15`;
   $("barCount").textContent=`${lang==="fa"?"بار":"BAR"}  ${s.bar["1"]} | ${s.bar["-1"]}`;
   $("turnText").textContent = t(myTurn() ? "yourTurn" : "opponentTurn");
+  const matchEl = $("matchLabel");
+  if (matchEl) {
+    if (mode === "ai") matchEl.textContent = `${matchScore.me}-${matchScore.opp} / ${matchTarget}`;
+    else if (mode === "online" && roomState) matchEl.textContent = `${roomState.scores?.[0] ?? 0}-${roomState.scores?.[1] ?? 0} / ${roomState.matchTarget ?? 1}`;
+    else matchEl.textContent = "";
+  }
   const op = mode==="online" ? roomState?.opening : openingInfo;
   const dl = mode==="online" ? roomState?.deadline : deadline;
   const timerEl = $("timer");
@@ -245,7 +286,20 @@ async function endTurn(){
     state=next; clearTurnTimer();
     render();
     const winner=getWinner(state);
-    if(winner) toast(winner===myColor?t("youWin"):t("youLose"));
+    if(winner){
+      if(winner===myColor) matchScore.me++; else matchScore.opp++;
+      if(matchScore.me>=matchTarget || matchScore.opp>=matchTarget){
+        gameFinished=true; deadline=null;
+        toast(winner===myColor?t("youWin"):t("youLose"));
+      } else {
+        toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
+        state=createInitialState(); openingInfo=rollOpening();
+        state.turn=(starterRule==="higher"?openingInfo.white>openingInfo.black:openingInfo.white<openingInfo.black)?1:-1;
+        state.dice=[]; turnDice=[]; pendingState=null; pendingMoves=[]; selected=null; deadline=null;
+        render();
+        if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
+      }
+    }
     else if(state.turn!==myColor) setTimeout(aiMove,650);
     else startTurnTimer();
   }
@@ -272,8 +326,20 @@ async function aiMove(){
   turnDice=[];
   render();
   const winner=getWinner(state);
-  if(winner)toast(winner===myColor?t("youWin"):t("youLose"));
-  else if(state.turn===myColor) startTurnTimer();
+  if(winner){
+    if(winner===myColor) matchScore.me++; else matchScore.opp++;
+    if(matchScore.me>=matchTarget || matchScore.opp>=matchTarget){
+      gameFinished=true; deadline=null;
+      toast(winner===myColor?t("youWin"):t("youLose"));
+    } else {
+      toast((winner===myColor?t("youWin"):t("youLose")) + ` (${matchScore.me}-${matchScore.opp})`);
+      state=createInitialState(); openingInfo=rollOpening();
+      state.turn=(starterRule==="higher"?openingInfo.white>openingInfo.black:openingInfo.white<openingInfo.black)?1:-1;
+      state.dice=[]; turnDice=[]; deadline=null;
+      render();
+      if(state.turn!==myColor) setTimeout(aiMove,700); else startTurnTimer();
+    }
+  } else if(state.turn===myColor) startTurnTimer();
 }
 function rollLocal(){
   if(!state || state.turn!==myColor || state.dice.length || rolling || animating)return;
@@ -408,9 +474,11 @@ const settingsToggle = $("settingsToggle");
 if(settingsToggle){
   settingsToggle.onclick = () => {
     const panel = $("settingsPanel");
+    const actions = document.querySelector(".home-actions");
     if(!panel) return;
     const open = panel.classList.contains("hidden");
     panel.classList.toggle("hidden", !open);
+    if (actions) actions.classList.toggle("hidden", open);
     settingsToggle.textContent = open ? "←" : "⚙";
   };
 }
@@ -428,6 +496,16 @@ if(starterRuleSel){
   starterRuleSel.value = starterRule;
   starterRuleSel.onchange = () => { starterRule = starterRuleSel.value === 'lower' ? 'lower' : 'higher'; localStorage.setItem('starterRule', starterRule); };
 }
+const matchWinsSel = $("matchWinsSel");
+if(matchWinsSel){
+  matchWinsSel.value = String(matchWins);
+  matchWinsSel.onchange = () => { matchWins = Math.min(7, Math.max(1, Number(matchWinsSel.value)||1)); localStorage.setItem('matchWins', String(matchWins)); };
+}
+const themeSel = $("themeSel");
+if(themeSel){
+  themeSel.value = theme;
+  themeSel.onchange = () => { theme = themeSel.value; localStorage.setItem('theme', theme); applyTheme(); };
+}
 setInterval(() => {
   const dl = mode === "online" ? roomState?.deadline : deadline;
   const timerEl = $("timer");
@@ -442,3 +520,5 @@ setInterval(() => {
   }
 }, 250);
 setLanguage(lang);
+applyTheme();
+if (tg?.initData) setTimeout(playIntroMusic, 400);

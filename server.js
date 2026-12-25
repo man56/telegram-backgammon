@@ -62,7 +62,9 @@ function publicRoom(room) {
     timeLimit: room.timeLimit,
     deadline: room.deadline,
     opening: room.opening,
-    starterRule: room.starterRule
+    starterRule: room.starterRule,
+    matchTarget: room.matchTarget,
+    scores: room.scores
   };
 }
 function emitRoom(room) {
@@ -75,6 +77,27 @@ function findRoomBySocket(socketId) {
   return [...rooms.values()].find(r => r.players.some(p => p?.id === socketId));
 }
 function fail(socket, message) { socket.emit("gameError", message); }
+function endGame(room, winnerColor) {
+  const idx = winnerColor === 1 ? 0 : 1;
+  room.scores[idx] = (room.scores[idx] || 0) + 1;
+  const target = room.matchTarget || 1;
+  if (room.scores[idx] >= target) {
+    room.status = "finished";
+    room.deadline = null;
+    emitRoom(room);
+    io.to(room.code).emit("gameOver", winnerColor);
+    setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+  } else {
+    const op = rollOpening();
+    room.opening = op;
+    room.state = createInitialState();
+    room.state.turn = (room.starterRule === "higher" ? op.white > op.black : op.white < op.black) ? 1 : -1;
+    room.state.dice = [];
+    room.status = "playing";
+    room.deadline = Date.now() + room.timeLimit * 1000;
+    emitRoom(room);
+  }
+}
 
 io.on("connection", socket => {
   const user = socket.data.user;
@@ -89,7 +112,9 @@ io.on("connection", socket => {
       code, state: createInitialState(), players: [
         { id: socket.id, name: displayName, color: 1, connected: true }, null
       ],
-      status: "waiting", timeLimit, starterRule, deadline: null, opening: null
+      status: "waiting",     timeLimit, starterRule, deadline: null, opening: null,
+      matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
+      scores: [0, 0]
     };
     rooms.set(code, room);
     if (botMessages.has(code)) room.botMessages = botMessages.get(code);
@@ -108,6 +133,8 @@ io.on("connection", socket => {
     room.timeLimit = Math.min(room.timeLimit, joinerLimit);
     const joinerStarter = raw?.starterRule === "lower" ? "lower" : (raw?.starterRule === "higher" ? "higher" : room.starterRule);
     if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
+    const joinerMatch = Math.min(7, Math.max(1, Number(raw?.matchWins) || room.matchTarget));
+    if (joinerMatch !== room.matchTarget) return fail(socket, "Both players must agree on match length.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true };
     room.status = "playing";
     if (Array.isArray(room.botMessages)) {
@@ -152,14 +179,11 @@ io.on("connection", socket => {
     room.state = applyTurn(room.state, chosen, room.state.turn);
     const winner = getWinner(room.state);
     if (winner) {
-      room.status = "finished";
-      room.deadline = null;
-      setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+      endGame(room, winner);
     } else {
       room.deadline = Date.now() + room.timeLimit * 1000;
+      emitRoom(room);
     }
-    emitRoom(room);
-    if (winner) io.to(room.code).emit("gameOver", winner);
   });
 
   socket.on("forfeit", () => {
@@ -169,12 +193,8 @@ io.on("connection", socket => {
     const color = index === 0 ? 1 : -1;
     if (color !== room.state.turn) return;
     if (room.deadline && Date.now() < room.deadline) return;
-    room.status = "finished";
-    room.deadline = null;
     const winner = -color;
-    emitRoom(room);
-    io.to(room.code).emit("gameOver", winner);
-    setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+    endGame(room, winner);
   });
 
   socket.on("disconnect", () => {
@@ -194,11 +214,7 @@ setInterval(() => {
     if (room.status !== "playing" || !room.deadline) continue;
     if (Date.now() < room.deadline) continue;
     const winner = -room.state.turn;
-    room.status = "finished";
-    room.deadline = null;
-    emitRoom(room);
-    io.to(room.code).emit("gameOver", winner);
-    setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+    endGame(room, winner);
   }
 }, 1000);
 
