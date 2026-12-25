@@ -35,7 +35,11 @@ function applyTheme(){
   const app = document.querySelector('.app');
   if(!app) return;
   app.classList.remove('theme-ocean','theme-forest','theme-dark','theme-girly');
-  if(theme !== 'classic') app.classList.add('theme-' + theme);
+  document.body.classList.remove('theme-ocean','theme-forest','theme-dark','theme-girly');
+  if(theme !== 'classic'){
+    app.classList.add('theme-' + theme);
+    document.body.classList.add('theme-' + theme);
+  }
 }
 let matchTarget = 1;
 let matchScore = { me:0, opp:0 };
@@ -123,20 +127,21 @@ function playIntroMusic() {
   if (!AudioContext) return;
   try {
     const ctx = new AudioContext();
-    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const notes = [523.25, 659.25, 783.99, 523.25, 659.25, 783.99, 1046.5, 783.99];
+    const step = 0.16;
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
+      osc.type = "square";
       osc.frequency.value = freq;
-      const start = i * 0.5;
+      const start = i * step;
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.2, start + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
       osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(start); osc.stop(start + 0.5);
+      osc.start(start); osc.stop(start + 0.14);
     });
-    setTimeout(() => ctx.close(), 2100);
+    setTimeout(() => ctx.close(), 1400);
   } catch (e) {}
 }
 function t(key){ return translations[lang][key] || key; }
