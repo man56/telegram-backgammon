@@ -150,7 +150,10 @@ server.listen(PORT, "0.0.0.0", () => console.log(`Backgammon server listening on
 
 // Telegram bot: reply to /start <code> with a Web App button that opens the game in that room.
 const APP_URL = process.env.APP_URL || "https://telegram-backgammon-aepi.onrender.com";
+import fs from "node:fs";
+const OFFSET_FILE = path.join(__dirname, "offset.json");
 let tgOffset = 0;
+try { tgOffset = JSON.parse(fs.readFileSync(OFFSET_FILE, "utf8")).offset || 0; } catch {}
 async function tgApi(method, body) {
   if (!BOT_TOKEN) return null;
   try {
@@ -177,12 +180,13 @@ async function pollTelegram() {
     const url = `${APP_URL}/?room=${encodeURIComponent(code)}`;
     await tgApi("sendMessage", {
       chat_id: msg.chat.id,
-      text: `بازی تخته‌نرد — اتاق ${code}\nبرای ورود به بازی دکمهٔ زیر را بزنید.`,
+      text: `اتاق ${code} آماده است.\n${url}`,
       reply_markup: {
         inline_keyboard: [[{ text: "ورود به بازی", web_app: { url } }]]
       }
     });
   }
+  try { fs.writeFileSync(OFFSET_FILE, JSON.stringify({ offset: tgOffset })); } catch {}
 }
 async function telegramLoop() {
   while (true) {
