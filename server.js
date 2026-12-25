@@ -110,7 +110,8 @@ io.on("connection", socket => {
     const room = [...rooms.values()].find(r => r.players.some(p => p?.id === socket.id));
     if (!room || room.status !== "playing") return fail(socket, "Game is not ready.");
     const index = playerIndex(room, socket.id);
-    if (index !== room.state.turn) return fail(socket, "It is not your turn.");
+    const color = index === 0 ? 1 : -1;
+    if (color !== room.state.turn) return fail(socket, "It is not your turn.");
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();
     room.state.dice = dice;
@@ -123,7 +124,8 @@ io.on("connection", socket => {
     const room = [...rooms.values()].find(r => r.players.some(p => p?.id === socket.id));
     if (!room || room.status !== "playing") return fail(socket, "Game is not ready.");
     const index = playerIndex(room, socket.id);
-    if (index !== room.state.turn) return fail(socket, "It is not your turn.");
+    const color = index === 0 ? 1 : -1;
+    if (color !== room.state.turn) return fail(socket, "It is not your turn.");
     if (!Array.isArray(sequence) || !sequence.length || sequence.length > 4) return fail(socket, "Invalid turn.");
     const choices = legalTurns(room.state, room.state.turn);
     const chosen = choices.find(turn => JSON.stringify(turn) === JSON.stringify(sequence));
