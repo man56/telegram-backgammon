@@ -1,6 +1,6 @@
 {
   "name": "telegram-backgammon",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "Telegram Mini App backgammon with online multiplayer and local AI",

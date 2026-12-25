@@ -33,7 +33,7 @@ function canBearOff(state, from, die, player) {
   }
   return false;
 }
-function applyOne(state, move, player) {
+export function applyOne(state, move, player) {
   const next = {
     points: [...state.points],
     bar: { ...state.bar },

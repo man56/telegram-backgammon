@@ -1,4 +1,4 @@
-import { createInitialState, legalTurns, applyTurn, rollDice, chooseAiTurn, getWinner } from "./game.js";
+import { createInitialState, legalTurns, applyTurn, applyOne, rollDice, chooseAiTurn, getWinner } from "./game.js";
 
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -51,6 +51,14 @@ function playRollSound() {
   } catch (e) {}
 }
 let state = null, mode = null, myColor = 1, roomCode = null, roomState = null, selected = null;
+let pendingState = null, pendingMoves = [], turnDice = [];
+function cloneState(s){ return s ? { points:[...s.points], bar:{...s.bar}, off:{...s.off}, turn:s.turn, dice:[...s.dice] } : null; }
+function applyMove(st, move, player){
+  const next = applyOne(st, move, player);
+  const idx = next.dice.indexOf(move.die);
+  if (idx >= 0) next.dice.splice(idx, 1);
+  return next;
+}
 
 function t(key){ return translations[lang][key] || key; }
 function setLanguage(next) {
@@ -61,17 +69,23 @@ function setLanguage(next) {
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; }
 
 function startAi(){
-  mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); playRollSound();
+  mode="ai"; myColor=1; state=createInitialState(); state.dice=rollDice(); turnDice=[...state.dice]; playRollSound();
   showGame(); $("roomLabel").textContent=t("ai"); $("whiteName").textContent=t("you"); $("blackName").textContent=t("ai");
+  if(!legalTurns(state,state.turn).length){ state.dice=[]; state.turn=-state.turn; turnDice=[]; }
+  if(state.turn!==myColor) setTimeout(aiMove,500);
   render();
 }
 function startOnline(){ mode="online"; socket?.emit("createRoom"); }
 function joinOnline(){ mode="online"; socket?.emit("joinRoom",$("roomInput").value); }
 
-function activeState(){ return mode==="online" ? roomState?.state : state; }
+function activeState(){
+  if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
+  if (mode==="ai") return (pendingState && state?.turn===myColor) ? pendingState : state;
+  return state;
+}
 function myTurn(){ return mode==="ai" ? state.turn===myColor : roomState?.state?.turn===myColor; }
 
 function render(){
@@ -81,7 +95,15 @@ function render(){
   $("turnText").textContent = t(myTurn() ? "yourTurn" : "opponentTurn");
   $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
   $("rollBtn").disabled=mode==="online" ? (!myTurn() || s.dice.length>0 || roomState?.status!=="playing") : (s.turn!==myColor || s.dice.length>0);
-  $("dice").innerHTML=(s.dice.length ? s.dice : [0,0]).map(d=>`<span class="die">${d||"–"}</span>`).join("");
+  const initialDice = turnDice.length ? turnDice : (s.dice.length ? s.dice : []);
+  const remainingDice = [...s.dice];
+  $("dice").innerHTML = initialDice.length
+    ? initialDice.map(d => {
+        const idx = remainingDice.indexOf(d);
+        if (idx >= 0) { remainingDice.splice(idx, 1); return `<span class="die">${d}</span>`; }
+        return `<span class="die used">${d}</span>`;
+      }).join("")
+    : `<span class="die">–</span><span class="die">–</span>`;
   renderBoard(s);
   if(mode==="online" && roomState){
     $("whiteName").textContent=roomState.players[0]?.name || "White";
@@ -127,20 +149,31 @@ function onPoint(index){
   }
   const options=turns.filter(seq=>seq[0]?.from===selected && seq[0]?.to===index);
   if(options.length){
-    const chosenTurn=options.sort((a,b)=>b.length-a.length)[0];
-    commitTurn(chosenTurn); selected=null; return;
+    const move=options[0][0];
+    pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
+    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) endTurn();
+    else render();
+    return;
   }
   if(turns.some(seq=>seq[0]?.from===index)){selected=index;render();}else{selected=null;render();}
 }
-function commitTurn(sequence){
-  if(mode==="online"){socket.emit("playTurn",sequence);return;}
-  state=applyTurn(state,sequence,state.turn); render();
-  if(getWinner(state)){toast(t("youWin"));return;}
-  if(state.turn!==myColor) setTimeout(aiMove,650);
+function endTurn(){
+  if(mode==="online"){ socket.emit("playTurn",pendingMoves); }
+  else {
+    let next=cloneState(state);
+    for(const m of pendingMoves) next=applyOne(next,m,state.turn);
+    next.dice=[]; next.turn=-state.turn;
+    state=next;
+    render();
+    const winner=getWinner(state);
+    if(winner) toast(winner===myColor?t("youWin"):t("youLose"));
+    else if(state.turn!==myColor) setTimeout(aiMove,650);
+  }
+  pendingState=null; pendingMoves=[]; selected=null; turnDice=[];
 }
 function aiMove(){
   if(!state || state.turn===myColor)return;
-  if(!state.dice.length){ state.dice=rollDice(); playRollSound(); }
+  if(!state.dice.length){ state.dice=rollDice(); turnDice=[...state.dice]; playRollSound(); }
   const turn=chooseAiTurn(state);
   if(turn.length) state=applyTurn(state,turn,state.turn); else {state.dice=[];state.turn=-state.turn;}
   render();
@@ -149,8 +182,8 @@ function aiMove(){
 }
 function rollLocal(){
   if(!state || state.turn!==myColor || state.dice.length)return;
-  state.dice=rollDice(); playRollSound(); render();
-  if(!legalTurns(state,state.turn).length){state.dice=[];state.turn=-state.turn;render();setTimeout(aiMove,500);}
+  state.dice=rollDice(); turnDice=[...state.dice]; pendingState=cloneState(state); pendingMoves=[]; selected=null; playRollSound(); render();
+  if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); }
 }
 
 $("langBtn").onclick=()=>setLanguage(lang==="fa"?"en":"fa");
@@ -168,8 +201,12 @@ $("barBtn").onclick=()=>{
 $("offBtn").onclick=()=>{
   const s=activeState(); if(!s || selected===null || !myTurn())return;
   const options=legalTurns(s,s.turn).filter(seq=>seq[0]?.from===selected && seq[0]?.to==="off");
-  if(options.length){commitTurn(options.sort((a,b)=>b.length-a.length)[0]);selected=null;}
-  else toast(t("invalid"));
+  if(options.length){
+    const move=options[0][0];
+    pendingState=applyMove(s,move,s.turn); pendingMoves.push(move); selected=null;
+    if(!legalTurns(pendingState,pendingState.turn).length || !pendingState.dice.length) endTurn();
+    else render();
+  } else toast(t("invalid"));
 };
 
 if(socket){
@@ -183,7 +220,11 @@ if(socket){
   socket.on("roomState",room=>{
     const hadDice = roomState?.state?.dice?.length;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
-    if(!hadDice && room.state.dice?.length) playRollSound();
+    if(!hadDice && room.state.dice?.length){
+      turnDice=[...room.state.dice]; playRollSound();
+      if(room.state.turn===myColor){ pendingState=cloneState(room.state); pendingMoves=[]; selected=null; }
+    }
+    if(room.state.turn!==myColor){ pendingState=null; pendingMoves=[]; selected=null; turnDice=[]; }
     if(!roomCode)roomCode=room.code;
     showGame(); $("roomLabel").textContent=`${t("room")} ${room.code}`;
     if(room.status==="waiting")$("status").textContent=t("waiting");
