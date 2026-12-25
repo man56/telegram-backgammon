@@ -76,3 +76,8 @@ body.theme-girly{background:radial-gradient(circle at 50% 0,#3a0a2a,#120312 70%)
 .chat-line{margin:2px 0}
 .chat-input-row{display:flex;gap:6px}
 .chat-input-row input{flex:1}
+
+.app.theme-ocean .chat{background:rgba(31,97,141,.25);border-color:#5dade2}
+.app.theme-forest .chat{background:rgba(30,132,73,.25);border-color:#7dcea0}
+.app.theme-dark .chat{background:rgba(68,68,68,.35);border-color:#666}
+.app.theme-girly .chat{background:rgba(236,64,122,.2);border-color:#f06292}
