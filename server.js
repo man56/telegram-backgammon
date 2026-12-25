@@ -60,6 +60,8 @@ function publicRoom(room) {
     } : null),
     status: room.status,
     timeLimit: room.timeLimit,
+    rollTimeLimit: room.rollTimeLimit,
+    touchMove: room.touchMove,
     deadline: room.deadline,
     opening: room.opening,
     starterRule: room.starterRule,
@@ -93,7 +95,7 @@ function endGame(room, winnerColor) {
     room.opening = null;
     room.state.dice = [];
     room.status = "playing";
-    room.deadline = Date.now() + room.timeLimit * 1000;
+    room.deadline = Date.now() + room.rollTimeLimit * 1000;
     emitRoom(room);
   }
 }
@@ -103,7 +105,9 @@ io.on("connection", socket => {
   const displayName = String(user.first_name || user.username || "Player").slice(0, 24);
 
   socket.on("createRoom", (payload) => {
-    const timeLimit = Math.min(300, Math.max(30, Number(payload?.timeLimit) || 90));
+    const timeLimit = Math.min(300, Math.max(30, Number(payload?.timeLimit) || 120));
+    const rollTimeLimit = Math.min(300, Math.max(30, Number(payload?.rollTimeLimit) || 30));
+    const touchMove = payload?.touchMove === true || payload?.touchMove === "yes";
     const starterRule = payload?.starterRule === "lower" ? "lower" : "higher";
     let code;
     do { code = crypto.randomBytes(3).toString("hex").toUpperCase(); } while (rooms.has(code));
@@ -112,7 +116,7 @@ io.on("connection", socket => {
       code, state: st, players: [
         { id: socket.id, name: displayName, color: 1, connected: true }, null
       ],
-      status: "waiting",     timeLimit, starterRule, deadline: null, opening: { white: null, black: null },
+      status: "waiting",     timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
       scores: [0, 0]
     };
@@ -130,6 +134,10 @@ io.on("connection", socket => {
     if (room.players[1] || room.status === "finished") return fail(socket, "Room is full or finished.");
     const joinerLimit = Math.min(300, Math.max(30, Number(raw?.timeLimit) || room.timeLimit));
     room.timeLimit = Math.min(room.timeLimit, joinerLimit);
+    const joinerRollLimit = Math.min(300, Math.max(30, Number(raw?.rollTimeLimit) || room.rollTimeLimit));
+    if (joinerRollLimit !== room.rollTimeLimit) return fail(socket, "Both players must agree on roll time.");
+    const joinerTouch = raw?.touchMove === true || raw?.touchMove === "yes";
+    if (joinerTouch !== room.touchMove) return fail(socket, "Both players must agree on touch move.");
     const joinerStarter = raw?.starterRule === "lower" ? "lower" : (raw?.starterRule === "higher" ? "higher" : room.starterRule);
     if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
     const joinerMatch = Math.min(7, Math.max(1, Number(raw?.matchWins) || room.matchTarget));
@@ -164,7 +172,7 @@ io.on("connection", socket => {
           room.opening.white = null; room.opening.black = null;
         } else {
           room.state.turn = (room.starterRule === "higher" ? room.opening.white > room.opening.black : room.opening.white < room.opening.black) ? 1 : -1;
-          room.deadline = Date.now() + room.timeLimit * 1000;
+          room.deadline = Date.now() + room.rollTimeLimit * 1000;
         }
       }
       emitRoom(room);
@@ -174,7 +182,7 @@ io.on("connection", socket => {
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();
     room.state.dice = dice;
-    if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.timeLimit * 1000; }
+    if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.rollTimeLimit * 1000; }
     else room.deadline = Date.now() + room.timeLimit * 1000;
     emitRoom(room);
   });
@@ -194,7 +202,7 @@ io.on("connection", socket => {
     if (winner) {
       endGame(room, winner);
     } else {
-      room.deadline = Date.now() + room.timeLimit * 1000;
+      room.deadline = Date.now() + room.rollTimeLimit * 1000;
       emitRoom(room);
     }
   });

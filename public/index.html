@@ -34,12 +34,23 @@
         <label><span data-i18n="sound">صدا</span> <button id="soundBtnHome" class="ghost" type="button">🔊</button></label>
         <label><span data-i18n="timeLimit">زمان هر نوبت (ثانیه)</span>
           <select id="timeLimitSel">
-            <option value="30">30</option><option value="60">60</option><option value="90" selected>90</option><option value="120">120</option><option value="180">180</option><option value="300">300</option>
+            <option value="30">30</option><option value="60">60</option><option value="90">90</option><option value="120" selected>120</option><option value="180">180</option><option value="300">300</option>
           </select>
         </label>
         <label><span data-i18n="starterRule">شروع بازی با تاس</span>
           <select id="starterRuleSel">
             <option value="higher" selected data-i18n="higher">بیشتر</option><option value="lower" data-i18n="lower">کمتر</option>
+          </select>
+        </label>
+        <label><span data-i18n="rollTimeLimit">مهلت ریختن تاس (ثانیه)</span>
+          <select id="rollTimeLimitSel">
+            <option value="30" selected>30</option><option value="60">60</option><option value="90">90</option><option value="120">120</option><option value="180">180</option><option value="300">300</option>
+          </select>
+        </label>
+        <label><span data-i18n="touchMove">دست به مهره بازی</span>
+          <select id="touchMoveSel">
+            <option value="no" selected data-i18n="no">خیر</option>
+            <option value="yes" data-i18n="yes">بله</option>
           </select>
         </label>
         <label><span data-i18n="matchWins">تعداد برد</span>
@@ -62,7 +73,7 @@
     <section id="game" class="hidden">
       <div class="gamebar">
         <div class="player"><span class="stone white"></span><span id="whiteName">شما</span><small id="whiteWins">0</small><small id="whiteOff">0/15</small></div>
-        <div class="center-info"><b id="turnText">نوبت شما</b> <span id="timer" class="timer"></span><small id="roomLabel"></small><small id="matchLabel"></small></div>
+        <div class="center-info"><div class="turn-row"><b id="turnText">نوبت شما</b> <span id="timer" class="timer"></span></div><small id="roomLabel"></small><small id="matchLabel"></small></div>
         <div class="player right"><span id="blackName">حریف</span><span class="stone black"></span><small id="blackWins">0</small><small id="blackOff">0/15</small></div>
       </div>
       <div class="board-wrap">
@@ -80,7 +91,7 @@
       <div id="roomShare" class="share hidden"></div>
     </section>
     <div id="toast" class="toast hidden"></div>
-    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.21</span></footer>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.22</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

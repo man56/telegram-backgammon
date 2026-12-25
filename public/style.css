@@ -64,3 +64,5 @@ body.theme-ocean{background:radial-gradient(circle at 50% 0,#0a2a43,#020b16 70%)
 body.theme-forest{background:radial-gradient(circle at 50% 0,#0b2e1a,#03120a 70%)}
 body.theme-dark{background:radial-gradient(circle at 50% 0,#1a1a1a,#000 70%)}
 body.theme-girly{background:radial-gradient(circle at 50% 0,#3a0a2a,#120312 70%)}
+
+.turn-row{display:flex;justify-content:center;align-items:center;gap:8px}
