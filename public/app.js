@@ -166,7 +166,7 @@ function setLanguage(next) {
 }
 function toast(msg) { const el=$("toast"); el.textContent=msg; el.classList.remove("hidden"); setTimeout(()=>el.classList.add("hidden"),2200); }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display=""; if($("settingsToggle")) $("settingsToggle").style.display="none"; }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); if($("soundBtn")) $("soundBtn").style.display="none"; if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; }
 
 async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo={white:null,black:null}; gameOverShown=false; gameFinished=false;
@@ -179,11 +179,11 @@ function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, ro
 function joinOnline(){ mode="online"; const code = $("roomInput").value; socket?.emit("joinRoom",{ code, token: playerToken }); }
 
 function activeState(){
-  if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
+  if (mode==="online") return (pendingState && roomState?.state?.turn===myColor && !awaitingTurn) ? pendingState : roomState?.state;
   if (mode==="ai") return (pendingState && state?.turn===myColor) ? pendingState : state;
   return state;
 }
-function myTurn(){ return mode==="ai" ? state.turn===myColor : roomState?.state?.turn===myColor; }
+function myTurn(){ if (mode==="ai") return state.turn===myColor; return roomState?.state?.turn===myColor && !awaitingTurn; }
 function touchMoveEnabled(){ return mode==="online" ? !!roomState?.touchMove : touchMove; }
 
 function render(){
@@ -211,7 +211,8 @@ function render(){
     const me = myColor===1 ? (op.white ?? "–") : (op.black ?? "–");
     const them = myColor===1 ? (op.black ?? "–") : (op.white ?? "–");
     $("status").textContent = lang==="fa" ? `تاس شروع: شما ${me} — حریف ${them}` : `Opening roll: you ${me} — opponent ${them}`;
-  } else $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
+  } else if (!myTurn()) $("status").textContent = lang==="fa" ? "نوبت حریف" : "Opponent's turn";
+  else $("status").textContent=s.dice.length ? t("select") : t("rollFirst");
   const aiOpening = mode==="ai" && openingPending() && ((myColor===1 && openingInfo?.white===null) || (myColor===-1 && openingInfo?.black===null));
   const onlineOpening = mode==="online" && roomState?.status==="playing" && roomState?.opening && ((myColor===1 && roomState.opening.white===null) || (myColor===-1 && roomState.opening.black===null));
   $("rollBtn").disabled = gameFinished || (mode==="online"
@@ -327,7 +328,7 @@ function startNextGame(winnerColor){
   if (state.turn !== myColor) setTimeout(aiMove, 700); else startRollTimer();
 }
 async function endTurn(){
-  if(mode==="online"){ socket.emit("playTurn",pendingMoves); }
+  if(mode==="online"){ awaitingTurn=true; socket.emit("playTurn",pendingMoves); }
   else {
     let next=cloneState(state);
     for(const m of pendingMoves) next=applyOne(next,m,state.turn);
@@ -428,7 +429,7 @@ function rollLocal(){
   rolling=true; render();
   setTimeout(()=>{
     rolling=false; render();
-    if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; render(); setTimeout(aiMove,500); if(state.turn===myColor) startRollTimer(); }
+    if(!legalTurns(pendingState,pendingState.turn).length){ pendingState.dice=[]; pendingState.turn=-pendingState.turn; state.dice=[]; state.turn=-state.turn; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; render(); setTimeout(aiMove,500); if(state.turn===myColor) startRollTimer(); }
     else if(state.turn===myColor) startMoveTimer();
   },500);
 }
@@ -524,6 +525,7 @@ function getStartParam() {
 }
 let pendingJoinCode = getStartParam();
 let pendingOfferCode = null;
+let awaitingTurn = false;
 function attemptJoin() {
   const code = pendingJoinCode || getStartParam() || localStorage.getItem('lastRoomCode');
   if (!code || !socket) return;
@@ -558,6 +560,7 @@ if(socket){
     gameOverShown = false;
     if (room.status === "finished") gameFinished = true;
     if (room.status === "playing") gameFinished = false;
+    awaitingTurn = false;
     const jo = $("joinOffer"); if (jo) jo.classList.add("hidden");
     const hadDice = roomState?.state?.dice?.length;
     const prevTurn = roomState?.state?.turn;
@@ -580,7 +583,7 @@ if(socket){
     if(room.status==="waiting")$("status").textContent=t("waiting");
     render();
   });
-  socket.on("gameError",msg=>{ toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
+  socket.on("gameError",msg=>{ awaitingTurn=false; toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
   socket.on("joinOffer", data => {
     pendingOfferCode = data?.code;
     const box = $("joinOffer");
