@@ -151,23 +151,26 @@ io.on("connection", socket => {
       return;
     }
     if (room.players.some(p => p?.id === socket.id)) return;
-    if (room.players[1] || room.status === "finished") return fail(socket, "Room is full or finished.");
-    const joinerLimit = Math.min(300, Math.max(30, Number(raw?.timeLimit) || room.timeLimit));
-    room.timeLimit = Math.min(room.timeLimit, joinerLimit);
-    const joinerRollLimit = Math.min(300, Math.max(30, Number(raw?.rollTimeLimit) || room.rollTimeLimit));
-    if (joinerRollLimit !== room.rollTimeLimit) return fail(socket, "Both players must agree on roll time.");
-    if (raw?.touchMove !== undefined && raw?.touchMove !== null) {
-      const joinerTouch = raw.touchMove === true || raw.touchMove === "yes";
-      if (joinerTouch !== room.touchMove) return fail(socket, "Both players must agree on touch move.");
-    }
-    const joinerStarter = raw?.starterRule === "lower" ? "lower" : (raw?.starterRule === "higher" ? "higher" : room.starterRule);
-    if (joinerStarter !== room.starterRule) return fail(socket, "Both players must agree on starter rule.");
-    const joinerMatch = Math.min(7, Math.max(1, Number(raw?.matchWins) || room.matchTarget));
-    if (joinerMatch !== room.matchTarget) return fail(socket, "Both players must agree on match length.");
-    if (raw?.doublingCube !== undefined && raw?.doublingCube !== null) {
-      const joinerDc = raw.doublingCube === true || raw.doublingCube === "yes";
-      if (joinerDc !== room.doublingCube) return fail(socket, "Both players must agree on doubling cube.");
-    }
+    if (room.players[1] || room.status !== "waiting") return fail(socket, "Room is full or finished.");
+    socket.emit("joinOffer", {
+      code,
+      creator: room.players[0]?.name || "Player",
+      settings: {
+        timeLimit: room.timeLimit,
+        rollTimeLimit: room.rollTimeLimit,
+        touchMove: room.touchMove,
+        starterRule: room.starterRule,
+        matchTarget: room.matchTarget,
+        doublingCube: room.doublingCube
+      }
+    });
+  });
+
+  socket.on("acceptJoin", (raw) => {
+    const code = String(typeof raw === "object" ? raw?.code : raw || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room || room.status !== "waiting") return fail(socket, "Room is not available.");
+    if (room.players[1]) return fail(socket, "Room is full.");
     room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null };
     room.status = "playing";
     const msgs = botMessages.get(code) || [];
@@ -181,6 +184,14 @@ io.on("connection", socket => {
     room.deadline = null;
     socket.join(code);
     emitRoom(room);
+  });
+
+  socket.on("rejectJoin", (raw) => {
+    const code = String(typeof raw === "object" ? raw?.code : raw || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room || room.status !== "waiting") return;
+    io.to(room.code).emit("inviteRejected");
+    rooms.delete(room.code);
   });
 
   socket.on("roll", () => {

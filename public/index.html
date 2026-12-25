@@ -22,6 +22,10 @@
         <button id="aiBtn" class="primary" data-i18n="playAi">بازی با هوش مصنوعی</button>
         <button id="createBtn" class="secondary" data-i18n="createRoom">ساخت اتاق آنلاین</button>
         <div class="join-row"><input id="roomInput" maxlength="6" placeholder="کد اتاق / Room code"><button id="joinBtn" class="secondary" data-i18n="join">ورود</button></div>
+        <div id="joinOffer" class="join-offer hidden">
+          <div id="joinOfferText" class="status"></div>
+          <div class="join-row"><button id="acceptJoinBtn" class="primary" data-i18n="accept">پذیرش</button><button id="rejectJoinBtn" class="secondary" data-i18n="decline">رد</button></div>
+        </div>
       </div>
       <p class="hint" data-i18n="hint">برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.</p>
       <div class="settings hidden" id="settingsPanel">
@@ -140,7 +144,7 @@
       <div id="roomShare" class="share hidden"></div>
     </section>
     <div id="toast" class="toast hidden"></div>
-    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.26</span></footer>
+    <footer>Backgammon · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.0.27</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

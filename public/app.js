@@ -176,7 +176,7 @@ async function startAi(){
   render();
 }
 function startOnline(){ mode="online"; socket?.emit("createRoom",{ timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken }); }
-function joinOnline(){ mode="online"; const code = $("roomInput").value; socket?.emit("joinRoom",{ code, timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken }); }
+function joinOnline(){ mode="online"; const code = $("roomInput").value; socket?.emit("joinRoom",{ code, token: playerToken }); }
 
 function activeState(){
   if (mode==="online") return (pendingState && roomState?.state?.turn===myColor) ? pendingState : roomState?.state;
@@ -438,6 +438,21 @@ if (langSel) {
   langSel.onchange = () => { lang = langSel.value === "fa" ? "fa" : "en"; localStorage.setItem('lang', lang); setLanguage(lang); };
 }
 $("aiBtn").onclick=startAi; $("createBtn").onclick=startOnline; $("joinBtn").onclick=joinOnline;
+const acceptJoinBtn = $("acceptJoinBtn");
+if (acceptJoinBtn) acceptJoinBtn.onclick = () => {
+  if (!pendingOfferCode) return;
+  socket?.emit("acceptJoin", { code: pendingOfferCode, token: playerToken });
+  pendingOfferCode = null;
+  const box = $("joinOffer"); if (box) box.classList.add("hidden");
+};
+const rejectJoinBtn = $("rejectJoinBtn");
+if (rejectJoinBtn) rejectJoinBtn.onclick = () => {
+  if (!pendingOfferCode) return;
+  socket?.emit("rejectJoin", { code: pendingOfferCode });
+  pendingOfferCode = null;
+  const box = $("joinOffer"); if (box) box.classList.add("hidden");
+  toast(lang === "fa" ? "دعوت رد شد" : "Invitation declined");
+};
 $("rollBtn").onclick=()=>{
   if(rolling || animating) return;
   if(mode==="ai"){
@@ -507,12 +522,13 @@ function getStartParam() {
   return getRoomCodeFromUrl();
 }
 let pendingJoinCode = getStartParam();
+let pendingOfferCode = null;
 function attemptJoin() {
   const code = pendingJoinCode || getStartParam() || localStorage.getItem('lastRoomCode');
   if (!code || !socket) return;
   pendingJoinCode = code;
   mode = "online";
-  socket.emit("joinRoom", { code, timeLimit, rollTimeLimit, touchMove, starterRule, matchWins, doublingCube: doublingCubeEnabled, token: playerToken });
+  socket.emit("joinRoom", { code, token: playerToken });
 }
 if (socket) {
   if (socket.connected) attemptJoin();
@@ -541,6 +557,7 @@ if(socket){
     gameOverShown = false;
     if (room.status === "finished") gameFinished = true;
     if (room.status === "playing") gameFinished = false;
+    const jo = $("joinOffer"); if (jo) jo.classList.add("hidden");
     const hadDice = roomState?.state?.dice?.length;
     const prevTurn = roomState?.state?.turn;
     roomState=room; state=room.state; myColor=room.players.findIndex(p=>p?.id===socket.id)===0?1:-1;
@@ -563,6 +580,17 @@ if(socket){
     render();
   });
   socket.on("gameError",msg=>{ toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
+  socket.on("joinOffer", data => {
+    pendingOfferCode = data?.code;
+    const box = $("joinOffer");
+    const text = $("joinOfferText");
+    if (box) box.classList.remove("hidden");
+    if (text) {
+      const s = data?.settings || {};
+      text.textContent = `${lang === "fa" ? "دعوت از" : "Invite from"} ${data?.creator || ""}: TL ${s.timeLimit}, RL ${s.rollTimeLimit}, touch ${s.touchMove ? "yes" : "no"}, starter ${s.starterRule}, wins ${s.matchTarget}, cube ${s.doublingCube ? "yes" : "no"}`;
+    }
+  });
+  socket.on("inviteRejected", () => { toast(lang === "fa" ? "دعوت شده رد کرد" : "Invitee declined"); });
   socket.on("gameOver",winner=>{ gameFinished=true; deadline=null; toast(winner===myColor?t("youWin"):t("youLose")); if($("status")) $("status").textContent = winner===myColor?t("youWin"):t("youLose"); render(); });
   socket.on("chatMessage", msg => {
     if (!chatEnabled) return;
