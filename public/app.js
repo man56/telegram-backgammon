@@ -427,6 +427,7 @@ function pointElement(index, half, s){
   for(let i=0;i<Math.min(count,5);i++){
     const c=document.createElement("div"); c.className=`checker ${n>0?"white":"black"}`;
     if(selected===index && i===count-1)c.classList.add("selected");
+    if(i===Math.min(count,5)-1)c.classList.add("toppiece");
     stack.append(c);
   }
   if(count>5){const label=document.createElement("span");label.className="count";label.textContent=count;stack.append(label);}
@@ -520,6 +521,7 @@ function renderBar(s){
       const c = document.createElement('div');
       c.className = `checker ${st.color>0?'white':'black'}`;
       if (selected === 'bar' && s.turn === st.color && i === n-1) c.classList.add('selected');
+      if (i === n-1) c.classList.add('toppiece');
       stack.append(c);
     }
     if (st.count > 5) { const label = document.createElement('span'); label.className='count'; label.textContent = st.count; stack.append(label); }
