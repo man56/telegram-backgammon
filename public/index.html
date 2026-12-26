@@ -47,14 +47,13 @@
           </div>
         </div>
         <div id="gameResult" class="result-banner hidden"></div>
-      <button id="rematchBtn" class="primary hidden" data-i18n="rematch" style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:13">بازی دوباره</button>
         <div class="roll-overlay">
           <button id="rollBtn" class="primary" data-i18n="roll">ریختن تاس</button>
           <button id="confirmBtn" class="primary hidden" data-i18n="confirm">تأیید</button>
         </div>
       </div>
       <div class="controls">
-        <div class="move-area"><div id="status" class="status" data-i18n="rollFirst">ابتدا تاس بریزید</div><button id="barBtn" class="ghost" data-i18n="barBtn">Bar</button><button id="offBtn" class="ghost" data-i18n="offBtn">Off</button><button id="undoBtn" class="ghost" data-i18n="undo">برگشت</button><div class="cube-row"><span id="cubeLabel" class="cube-label">Cube 1</span><button id="doubleBtn" class="ghost hidden" data-i18n="double">دوبل</button><button id="acceptDoubleBtn" class="ghost hidden" data-i18n="accept">پذیرش</button><button id="declineDoubleBtn" class="ghost hidden" data-i18n="decline">رد</button></div><button id="homeBtn" class="primary" data-i18n="exit" style="background:linear-gradient(#e07060,#b04030);color:#fff">خروج</button><button id="historyBtn" class="ghost" data-i18n="history">History</button></div>
+        <div class="move-area"><div id="status" class="status" data-i18n="rollFirst">ابتدا تاس بریزید</div><button id="barBtn" class="ghost" data-i18n="barBtn">Bar</button><button id="offBtn" class="ghost" data-i18n="offBtn">Off</button><button id="undoBtn" class="ghost" data-i18n="undo">برگشت</button><div class="cube-row"><span id="cubeLabel" class="cube-label">Cube 1</span><button id="doubleBtn" class="ghost hidden" data-i18n="double">دوبل</button><button id="acceptDoubleBtn" class="ghost hidden" data-i18n="accept">پذیرش</button><button id="declineDoubleBtn" class="ghost hidden" data-i18n="decline">رد</button></div><button id="homeBtn" class="primary" data-i18n="exit" style="background:linear-gradient(#e07060,#b04030);color:#fff">خروج</button><button id="rematchBtn" class="primary hidden" data-i18n="rematch">بازی دوباره</button><button id="historyBtn" class="ghost" data-i18n="history">History</button></div>
       </div>
       <div id="chatPanel" class="chat hidden">
         <div class="chat-input-row"><input id="chatInput" placeholder="پیام..."><button id="chatSend" class="ghost" data-i18n="send">ارسال</button></div>
@@ -163,7 +162,7 @@
       </div>
     </div>
     <div id="toast" class="toast hidden"></div>
-    <footer><span data-i18n="gameName">تخته‌نرد</span> · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.1.5</span></footer>
+    <footer><span data-i18n="gameName">تخته‌نرد</span> · <span data-i18n="footer">بازی دوستانه، بدون نیاز به Premium</span> · <span class="version">v1.1.6</span></footer>
   </main>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>

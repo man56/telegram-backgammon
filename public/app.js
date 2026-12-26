@@ -275,8 +275,10 @@ function showGameResult(won){
   const diceEl=$("dice"); if(diceEl) diceEl.classList.add("hidden");
   const diceOverlay=document.querySelector('.dice-overlay'); if(diceOverlay) diceOverlay.classList.add("hidden");
   el.classList.remove("hidden","win","lose","left","right");
-  el.textContent = won ? "YOU WIN" : "YOU LOOSE";
+  el.textContent = won ? t("youWin") : t("youLose");
   el.classList.add(won?"win":"lose");
+  const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.add("hidden");
+  const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.add("hidden");
   // restart animation
   el.style.animation='none'; void el.offsetWidth; el.style.animation='';
   roomCode = null;
@@ -285,7 +287,7 @@ function showGameResult(won){
   const rb=$("rematchBtn"); if(rb) rb.classList.remove("hidden");
   try { render(); } catch (e) {}
 }
-function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.add('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } updateSettingsDisabled(); }
+function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.add('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.remove("hidden"); const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.remove("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); updateSettingsDisabled(); }
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.remove('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; const ri=$("roomInput"); if(ri) ri.value=""; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; previewState=null; previewMoves=[]; pendingOfferCode=null; pendingRulesCode=null; myAccepted=false; chatRoomCode=null; const chatBox=$("chatMessages"); if(chatBox) chatBox.innerHTML=""; cancelConfirm(); updateSettingsDisabled(); }
 
 async function startAi(){
@@ -1009,7 +1011,7 @@ if(socket){
     const rm = $("rulesModal");
     const isCreator = room.players?.[0]?.id === socket.id;
     if (rm) rm.classList.add("hidden");
-    if (room.status === "playing" || room.status === "finished") { myAccepted = true; if (room.status === "playing") { gameFinished = false; const gr=$("gameResult"); if(gr) gr.classList.add("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); } }
+    if (room.status === "playing" || room.status === "finished") { myAccepted = true; if (room.status === "playing") { gameFinished = false; const gr=$("gameResult"); if(gr) gr.classList.add("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.remove("hidden"); const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.remove("hidden"); } }
     else if (room.status === "waiting" && isCreator && !room.players?.[0]?.accepted) {
       pendingRulesCode = room.code;
       const rt = $("rulesText");
@@ -1064,6 +1066,8 @@ if(socket){
     gameFinished = false;
     const gr = $("gameResult"); if (gr) gr.classList.add("hidden");
     const rb = $("rematchBtn"); if (rb) { rb.classList.add("hidden"); rb.disabled = false; rb.textContent = t("rematch"); }
+    const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.remove("hidden");
+    const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.remove("hidden");
     pendingMoves = []; pendingState = null; selected = null; turnDice = [];
     render();
   });
