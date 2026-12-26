@@ -258,6 +258,20 @@ function playIntroMusic() {
   } catch (e) {}
 }
 function t(key){ return translations[lang][key] || key; }
+function formatRules(s){
+  const yesNo = (v) => (v ? t('yes') : t('no'));
+  const lines = [];
+  lines.push(`${t('timeLimit')}: ${s.timeLimit ?? s?.settings?.timeLimit}`);
+  lines.push(`${t('rollTimeLimit')}: ${s.rollTimeLimit ?? s?.settings?.rollTimeLimit}`);
+  const tm = s.touchMove ?? s?.settings?.touchMove;
+  lines.push(`${t('touchMove')}: ${yesNo(tm)}`);
+  const sr = s.starterRule ?? s?.settings?.starterRule;
+  lines.push(`${t('starterRule')}: ${sr === 'lower' ? t('lower') : t('higher')}`);
+  lines.push(`${t('matchWins')}: ${s.matchTarget ?? s?.settings?.matchTarget}`);
+  const dc = s.doublingCube ?? s?.settings?.doublingCube;
+  lines.push(`${t('doubling')}: ${yesNo(dc)}`);
+  return lines.join('\n');
+}
 function setLanguage(next) {
   lang = next; document.documentElement.lang = lang; document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
@@ -968,8 +982,8 @@ if(socket){
       const declineBtn = $("declineRulesBtn");
       if (declineBtn) declineBtn.classList.add("hidden");
       if (rt) {
-        const s = room;
-        rt.textContent = `${t("room")} ${room.code}: TL ${room.timeLimit}, RL ${room.rollTimeLimit}, touch ${room.touchMove ? "yes" : "no"}, starter ${room.starterRule}, wins ${room.matchTarget}, cube ${room.doublingCube ? "yes" : "no"}`;
+        const head = `${t("room")} ${room.code}`;
+        rt.textContent = head + "\n" + formatRules(room);
       }
       if (rm) rm.classList.remove("hidden");
     } else if (room.status === "waiting") {
@@ -1007,7 +1021,8 @@ if(socket){
     if (box) box.classList.remove("hidden");
     if (text) {
       const s = data?.settings || {};
-      text.textContent = `${lang === "fa" ? "دعوت از" : "Invite from"} ${data?.creator || ""}: TL ${s.timeLimit}, RL ${s.rollTimeLimit}, touch ${s.touchMove ? "yes" : "no"}, starter ${s.starterRule}, wins ${s.matchTarget}, cube ${s.doublingCube ? "yes" : "no"}`;
+      const head = `${lang === "fa" ? "دعوت از" : "Invite from"}: ${data?.creator || ""} (${t('room')} ${data?.code || ""})`;
+      text.textContent = head + "\n" + formatRules(s);
     }
   });
   socket.on("inviteRejected", () => { toast(lang === "fa" ? "دعوت شده رد کرد" : "Invitee declined"); });
