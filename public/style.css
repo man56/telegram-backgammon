@@ -26,7 +26,7 @@
 .die-3d.show-5{transform:rotateX(0deg) rotateY(90deg)}
 .die-3d.show-3{transform:rotateX(90deg) rotateY(0deg)}
 .die-3d.show-4{transform:rotateX(-90deg) rotateY(0deg)}
-.die-3d.used{opacity:.35;filter:grayscale(1)}
+.die-3d.used .face{filter:brightness(0.4) grayscale(1)}
 .die-3d.rolling{animation:dieCubeSpin 1s linear infinite}
 @keyframes dieCubeSpin{from{transform:rotateX(0) rotateY(0)}to{transform:rotateX(360deg) rotateY(360deg)}}
 .dots{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:70%;height:70%;gap:2px}

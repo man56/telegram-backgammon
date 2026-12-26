@@ -426,7 +426,7 @@ function pointElement(index, half, s){
   const n=s.points[index], count=Math.abs(n);
   for(let i=0;i<Math.min(count,5);i++){
     const c=document.createElement("div"); c.className=`checker ${n>0?"white":"black"}`;
-    if(selected===index && i===count-1)c.classList.add("selected");
+    if(selected===index && i===Math.min(count,5)-1)c.classList.add("selected");
     if(i===Math.min(count,5)-1)c.classList.add("toppiece");
     stack.append(c);
   }
@@ -1189,11 +1189,20 @@ setInterval(() => {
   const timerEl = $("timer");
   if (timerEl) timerEl.textContent = dl ? fmtTime(dl - Date.now()) : "";
   if (dl && Date.now() >= dl && !gameOverShown) {
+    // If all moves are complete, auto-confirm instead of forfeiting.
+    if (pendingMoves.length > 0 && isTurnComplete(pendingState)) {
+      if (mode === "ai" && state && state.turn === myColor) {
+        deadline = null; endTurn();
+      } else if (mode === "online" && roomState?.status === "playing" && roomState?.state?.turn === myColor && !awaitingTurn) {
+        awaitingTurn = true; socket?.emit("playTurn", pendingMoves);
+      }
+      return;
+    }
     if (mode === "ai" && state && state.turn === myColor) {
       gameOverShown = true; gameFinished = true; deadline = null;
       toast(t("youLose"));
       showGameResult(false);
-    } else if (mode === "online" && roomState?.status === "playing" && roomState?.state?.turn === myColor) {
+    } else if (mode === "online" && roomState?.status === "playing" && roomState?.state?.turn === myColor && !awaitingTurn) {
       gameOverShown = true; socket?.emit("forfeit");
     }
   }
