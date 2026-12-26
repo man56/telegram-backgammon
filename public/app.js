@@ -859,7 +859,15 @@ if (chatSendBtn) chatSendBtn.onclick = sendChat;
 const chatInputEl = $("chatInput");
 if (chatInputEl) chatInputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
 const rematchBtnEl = $("rematchBtn");
-if (rematchBtnEl) rematchBtnEl.onclick = () => { rematchBtnEl.disabled = true; rematchBtnEl.textContent = lang === "fa" ? "در انتظار حریف…" : "Waiting for opponent…"; socket?.emit("rematch"); };
+if (rematchBtnEl) rematchBtnEl.onclick = () => {
+  if (mode === "ai") {
+    const gr = $("gameResult"); if (gr) { gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); }
+    rematchBtnEl.classList.add("hidden"); rematchBtnEl.disabled = false; rematchBtnEl.textContent = t("rematch");
+    startAi();
+    return;
+  }
+  rematchBtnEl.disabled = true; rematchBtnEl.textContent = lang === "fa" ? "در انتظار حریف…" : "Waiting for opponent…"; socket?.emit("rematch");
+};
 const historyBtnEl = $("historyBtn");
 if (historyBtnEl) historyBtnEl.onclick = () => { replayHistory(); };
 $("homeBtn").onclick=()=>{
