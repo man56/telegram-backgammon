@@ -56,7 +56,7 @@ function publicRoom(room) {
     code: room.code,
     state: room.state,
     players: room.players.map(p => p ? {
-      id: p.id, name: p.name, color: p.color, connected: p.connected
+      id: p.id, name: p.name, color: p.color, connected: p.connected, accepted: p.accepted === true
     } : null),
     status: room.status,
     timeLimit: room.timeLimit,
@@ -122,6 +122,15 @@ function endGame(room, winnerColor) {
     room.doubleOffer = null;
     emitRoom(room);
   }
+}
+function forfeitMatch(room, winnerColor) {
+  const idx = winnerColor === 1 ? 0 : 1;
+  room.scores[idx] = room.matchTarget || 1;
+  room.status = "finished";
+  room.deadline = null;
+  emitRoom(room);
+  io.to(room.code).emit("gameOver", winnerColor);
+  setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
 }
 
 io.on("connection", socket => {
@@ -285,7 +294,7 @@ io.on("connection", socket => {
     }
     if (room.status !== "playing") return;
     const winner = index === 0 ? -1 : 1;
-    endGame(room, winner);
+    forfeitMatch(room, winner);
   });
 
   socket.on("doubleOffer", () => {
@@ -351,7 +360,7 @@ io.on("connection", socket => {
       }
       room.players[index].connected = false;
       if (room.players.every(p => !p || !p.connected)) rooms.delete(room.code);
-      else { const winner = index === 0 ? -1 : 1; endGame(room, winner); }
+      else { const winner = index === 0 ? -1 : 1; forfeitMatch(room, winner); }
     }
   });
 });

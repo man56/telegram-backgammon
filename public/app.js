@@ -1014,6 +1014,7 @@ if(socket){
   socket.on("gameError",msg=>{ awaitingTurn=false; if (attemptingLastRoom) { localStorage.removeItem('lastRoomCode'); attemptingLastRoom=false; pendingJoinCode=null; mode=null; return; } toast(msg); if (pendingJoinCode) { $("roomInput") && ($("roomInput").value = pendingJoinCode); } });
   socket.on("joinOffer", data => {
     pendingOfferCode = data?.code;
+    const jo = $("joinOffer"); if (jo) jo.classList.add("hidden");
     const box = $("rulesModal");
     const text = $("rulesText");
     const declineBtn = $("declineRulesBtn");
@@ -1026,7 +1027,7 @@ if(socket){
     }
   });
   socket.on("inviteRejected", () => { toast(lang === "fa" ? "دعوت شده رد کرد" : "Invitee declined"); });
-  socket.on("roomCancelled", () => { toast(lang === "fa" ? "بازی بدون برنده تمام شد" : "Game ended without a winner"); showHome(); });
+  socket.on("roomCancelled", () => { pendingOfferCode=null; pendingRulesCode=null; toast(lang === "fa" ? "بازی بدون برنده تمام شد" : "Game ended without a winner"); showHome(); });
   socket.on("gameOver",winner=>{ gameFinished=true; deadline=null; localStorage.removeItem('lastRoomCode'); toast(winner===myColor?t("youWin"):t("youLose")); if($("status")) $("status").textContent = winner===myColor?t("youWin"):t("youLose"); showGameResult(winner===myColor); render(); });
   socket.on("chatMessage", msg => {
     if (!chatEnabled) return;
