@@ -16,6 +16,7 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
 const rooms = new Map();
 const botMessages = new Map();
+const disconnectTimers = new Map();
 
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size }));
@@ -58,6 +59,8 @@ function publicRoom(room) {
     players: room.players.map(p => p ? {
       id: p.id, name: p.name, color: p.color, connected: p.connected, accepted: p.accepted === true
     } : null),
+    history: room.history || [],
+    rematchRequests: room.rematchRequests || [false, false],
     status: room.status,
     timeLimit: room.timeLimit,
     rollTimeLimit: room.rollTimeLimit,
@@ -95,6 +98,7 @@ function tryStartRoom(room) {
   room.state.dice = [];
   room.deadline = null;
   emitRoom(room);
+  notifyTurn(room);
 }
 function findRoomBySocket(socketId) {
   return [...rooms.values()].find(r => r.players.some(p => p?.id === socketId));
@@ -121,6 +125,7 @@ function endGame(room, winnerColor) {
     room.cubeOwner = null;
     room.doubleOffer = null;
     emitRoom(room);
+    notifyTurn(room);
   }
 }
 function forfeitMatch(room, winnerColor) {
@@ -130,7 +135,28 @@ function forfeitMatch(room, winnerColor) {
   room.deadline = null;
   emitRoom(room);
   io.to(room.code).emit("gameOver", winnerColor);
+  notifyGameEnd(room, winnerColor);
   setTimeout(() => rooms.delete(room.code), 10 * 60 * 1000);
+}
+function notifyTurn(room) {
+  if (!room || room.status !== "playing") return;
+  const color = room.state?.turn;
+  const idx = color === 1 ? 0 : 1;
+  const p = room.players[idx];
+  if (!p || !p.tgId) return;
+  const opp = room.players[idx === 0 ? 1 : 0];
+  const name = opp?.name || "Opponent";
+  tgApi("sendMessage", { chat_id: p.tgId, text: `Your turn in Backgammon vs ${name}. Room ${room.code}.` });
+}
+function notifyGameEnd(room, winnerColor) {
+  for (let i = 0; i < 2; i++) {
+    const p = room.players[i];
+    if (!p || !p.tgId) continue;
+    const playerColor = i === 0 ? 1 : -1;
+    const won = playerColor === winnerColor;
+    const text = won ? `You won the Backgammon match! Room ${room.code}.` : `You lost the Backgammon match. Room ${room.code}.`;
+    tgApi("sendMessage", { chat_id: p.tgId, text });
+  }
 }
 
 io.on("connection", socket => {
@@ -147,11 +173,13 @@ io.on("connection", socket => {
     const st = createInitialState(); st.turn = 0;
     const room = {
       code, state: st,       players: [
-        { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null, accepted: false }, null
+        { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null, accepted: false, tgId: user.id }, null
       ],
       status: "waiting", timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
       scores: [0, 0],
+      history: [],
+      rematchRequests: [false, false],
       doublingCube: payload?.doublingCube === true || payload?.doublingCube === "yes",
       cubeValue: 1,
       cubeOwner: null,
@@ -172,6 +200,9 @@ io.on("connection", socket => {
       room.players[reconnectIndex].id = socket.id;
       room.players[reconnectIndex].connected = true;
       room.players[reconnectIndex].name = displayName;
+      room.players[reconnectIndex].tgId = user.id;
+      const key = `${code}:${reconnectIndex}`;
+      if (disconnectTimers.has(key)) { clearTimeout(disconnectTimers.get(key)); disconnectTimers.delete(key); }
       socket.join(code);
       emitRoom(room);
       return;
@@ -197,7 +228,7 @@ io.on("connection", socket => {
     const room = rooms.get(code);
     if (!room || room.status !== "waiting") return fail(socket, "Room is not available.");
     if (room.players[1]) return fail(socket, "Room is full.");
-    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null, accepted: true };
+    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null, accepted: true, tgId: user.id };
     socket.join(code);
     tryStartRoom(room);
   });
@@ -249,6 +280,7 @@ io.on("connection", socket => {
     if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.rollTimeLimit * 1000; }
     else room.deadline = Date.now() + room.timeLimit * 1000;
     emitRoom(room);
+    if (!legalTurns(room.state, room.state.turn).length) notifyTurn(room);
   });
 
   socket.on("playTurn", sequence => {
@@ -261,13 +293,19 @@ io.on("connection", socket => {
     const choices = legalTurns(room.state, room.state.turn);
     const chosen = choices.find(turn => JSON.stringify(turn) === JSON.stringify(sequence));
     if (!chosen) return fail(socket, "That move is not legal.");
+    const mover = room.state.turn;
+    const diceBefore = [...(room.state.dice || [])];
     room.state = applyTurn(room.state, chosen, room.state.turn);
+    if (!room.history) room.history = [];
+    room.history.push({ turn: mover, dice: diceBefore, moves: chosen });
+    if (room.history.length > 200) room.history.shift();
     const winner = getWinner(room.state);
     if (winner) {
       endGame(room, winner);
     } else {
       room.deadline = Date.now() + room.rollTimeLimit * 1000;
       emitRoom(room);
+      notifyTurn(room);
     }
   });
 
@@ -280,6 +318,35 @@ io.on("connection", socket => {
     if (room.deadline && Date.now() < room.deadline) return;
     const winner = -color;
     endGame(room, winner);
+  });
+
+  socket.on("rematch", () => {
+    const room = findRoomBySocket(socket.id);
+    if (!room || room.status !== "finished") return;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    if (!room.rematchRequests) room.rematchRequests = [false, false];
+    room.rematchRequests[index] = true;
+    if (room.rematchRequests[0] && room.rematchRequests[1]) {
+      room.scores = [0, 0];
+      room.cubeValue = 1;
+      room.cubeOwner = null;
+      room.doubleOffer = null;
+      room.history = [];
+      room.rematchRequests = [false, false];
+      room.opening = { white: null, black: null };
+      room.state = createInitialState();
+      room.state.turn = 0;
+      room.state.dice = [];
+      room.players.forEach((p, i) => { if (p) { p.accepted = true; } });
+      room.status = "playing";
+      room.deadline = null;
+      emitRoom(room);
+      notifyTurn(room);
+    } else {
+      emitRoom(room);
+      socket.to(room.code).emit("rematchOffered");
+    }
   });
 
   socket.on("leaveGame", () => {
@@ -359,8 +426,28 @@ io.on("connection", socket => {
         continue;
       }
       room.players[index].connected = false;
-      if (room.players.every(p => !p || !p.connected)) rooms.delete(room.code);
-      else { const winner = index === 0 ? -1 : 1; forfeitMatch(room, winner); }
+      emitRoom(room);
+      if (room.players.every(p => !p || !p.connected)) {
+        setTimeout(() => {
+          const r = rooms.get(room.code);
+          if (!r) return;
+          if (r.players.every(p => !p || !p.connected)) rooms.delete(r.code);
+        }, 30000);
+      } else {
+        const winner = index === 0 ? -1 : 1;
+        const key = `${room.code}:${index}`;
+        if (!disconnectTimers.has(key)) {
+          const t = setTimeout(() => {
+            disconnectTimers.delete(key);
+            const r = rooms.get(room.code);
+            if (!r || r.status !== "playing") return;
+            const p = r.players[index];
+            if (p && p.connected) return;
+            forfeitMatch(r, winner);
+          }, 30000);
+          disconnectTimers.set(key, t);
+        }
+      }
     }
   });
 });

@@ -134,29 +134,59 @@ export function getWinner(state) {
 export function chooseAiTurn(state, difficulty = "medium") {
   const turns = legalTurns(state, state.turn);
   if (!turns.length) return [];
+  const player = state.turn;
+  const opp = -player;
+  function evaluate(temp) {
+    // pip count (lower is better for player)
+    let pip = 0;
+    for (let i = 0; i < 24; i++) {
+      if (temp.points[i] * player > 0) pip += temp.points[i] * player * (player === 1 ? i + 1 : 24 - i);
+    }
+    pip += temp.bar[String(player)] * 25;
+    // blots and made points
+    let blots = 0, made = 0, homeMade = 0;
+    for (let i = 0; i < 24; i++) {
+      const n = temp.points[i];
+      if (n * player === 1) blots++;
+      if (n * player >= 2) made++;
+      if (n * player >= 2 && ((player === 1 && i <= 5) || (player === -1 && i >= 18))) homeMade++;
+    }
+    const off = temp.off[String(player)] || 0;
+    const oppBar = temp.bar[String(opp)] || 0;
+    let score = 0;
+    score += off * 12;
+    score += oppBar * 6;
+    score += made * 2.5;
+    score += homeMade * 3;
+    score -= blots * 4;
+    score -= pip * 0.02;
+    // penalty for leaving opponent direct hits? simple: if a blot is in range of one die, penalty
+    return score;
+  }
   if (difficulty === "easy") return turns[Math.floor(Math.random() * turns.length)];
-  const score = seq => {
-    let s = Math.random() * 0.1;
+  function scoreSeq(seq) {
     let temp = state;
+    let bonus = 0;
     for (const m of seq) {
       const before = temp;
-      temp = applyOne(temp, m, state.turn);
-      if (m.to === "off") s += 8;
-      if (m.from === "bar") s += 5;
-      if (m.to !== "off" && before.points[m.to] === -state.turn) s += 7;
-      if (m.to !== "off" && temp.points[m.to] * state.turn === 1) s += 1.5;
+      temp = applyOne(temp, m, player);
+      if (m.to === "off") bonus += 8;
+      if (m.from === "bar") bonus += 5;
+      if (m.to !== "off" && before.points[m.to] === opp) bonus += 7; // hit
     }
-    const pip = temp.points.reduce((sum,n,i) => sum + Math.abs(n) * (state.turn === 1 ? i + 1 : 24 - i), 0);
-    return s - pip * 0.015;
-  };
-  if (difficulty === "hard") {
-    // Prefer highest score without tiny randomness
-    let best = turns[0], bestScore = score(turns[0]);
-    for (let i = 1; i < turns.length; i++) {
-      const s = score(turns[i]);
-      if (s > bestScore) { best = turns[i]; bestScore = s; }
-    }
-    return best;
+    return bonus + evaluate(temp);
   }
-  return turns.sort((a,b) => score(b) - score(a))[0];
+  const scored = turns.map(t => ({ t, s: scoreSeq(t) }));
+  if (difficulty === "medium") {
+    scored.sort((a,b) => b.s - a.s);
+    // pick among top 3 with slight randomness
+    const top = scored.slice(0, Math.min(3, scored.length));
+    return top[Math.floor(Math.random() * top.length)].t;
+  }
+  // hard: best, tie-break by higher score then lower pip
+  let best = scored[0];
+  for (let i = 1; i < scored.length; i++) {
+    if (scored[i].s > best.s) best = scored[i];
+  }
+  return best.t;
 }

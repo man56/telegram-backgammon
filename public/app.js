@@ -10,7 +10,7 @@ const translations = {
     subtitle:"بازی کلاسیک آنلاین",welcome:"به تخته‌نرد خوش آمدید",tagline:"یک بازی کلاسیک، همین‌جا در تلگرام",
     playAi:"بازی با هوش مصنوعی",createRoom:"ساخت اتاق آنلاین",join:"ورود",hint:"برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.",
     roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",
-    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",highlight:"نمایش حرکات مجاز",aiDifficulty:"سختی هوش مصنوعی",easy:"آسان",medium:"متوسط",hard:"سخت",doubling:"کیوب دوبل",chat:"چت داخل بازی",notify:"اعلان نوبت",volume:"بلندی صدا",low:"کم",high:"زیاد",max:"حداکثر",double:"دوبل",accept:"پذیرش",decline:"رد",send:"ارسال",cube:"کیوب",undo:"برگشت",confirm:"تأیید",confirmTime:"مهلت تأیید (ثانیه)",
+    sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",highlight:"نمایش حرکات مجاز",aiDifficulty:"سختی هوش مصنوعی",easy:"آسان",medium:"متوسط",hard:"سخت",doubling:"کیوب دوبل",chat:"چت داخل بازی",notify:"اعلان نوبت",volume:"بلندی صدا",low:"کم",high:"زیاد",max:"حداکثر",double:"دوبل",accept:"پذیرش",decline:"رد",send:"ارسال",cube:"کیوب",undo:"برگشت",confirm:"تأیید",confirmTime:"مهلت تأیید (ثانیه)",rematch:"بازی دوباره",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
     copied:"کد کپی شد",copy:"کپی",invalid:"حرکت مجاز نیست",ai:"هوش مصنوعی",you:"شما",opponent:"حریف",room:"اتاق",globalSettings:"تنظیمات کلی",gameSettings:"قوانین بازی",inGameSettings:"تنظیمات هنگام بازی",themeClassic:"کلاسیک",themeOcean:"اقیانوس",themeForest:"جنگل",themeDark:"تاریک",themeGirly:"دخترانه"
@@ -19,7 +19,7 @@ const translations = {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
     playAi:"Play vs AI",createRoom:"Create online room",join:"Join",hint:"Share your room code with a friend to play online.",
     roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",
-    sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",highlight:"Show legal moves",aiDifficulty:"AI difficulty",easy:"Easy",medium:"Medium",hard:"Hard",doubling:"Doubling cube",chat:"In-game chat",notify:"Turn notify",volume:"Sound volume",low:"Low",high:"High",max:"Max",double:"Double",accept:"Accept",decline:"Decline",send:"Send",cube:"Cube",undo:"Undo",confirm:"Confirm",confirmTime:"Confirm time (s)",
+    sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",highlight:"Show legal moves",aiDifficulty:"AI difficulty",easy:"Easy",medium:"Medium",hard:"Hard",doubling:"Doubling cube",chat:"In-game chat",notify:"Turn notify",volume:"Sound volume",low:"Low",high:"High",max:"Max",double:"Double",accept:"Accept",decline:"Decline",send:"Send",cube:"Cube",undo:"Undo",confirm:"Confirm",confirmTime:"Confirm time (s)",rematch:"Rematch",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
     copied:"Room code copied",copy:"Copy",invalid:"Illegal move",ai:"Computer",you:"You",opponent:"Opponent",room:"Room",globalSettings:"Global settings",gameSettings:"Game rules",inGameSettings:"In-game settings",themeClassic:"Classic",themeOcean:"Ocean",themeForest:"Forest",themeDark:"Dark",themeGirly:"Girly"
@@ -296,10 +296,11 @@ function showGameResult(won){
   roomCode = null;
   localStorage.removeItem('lastRoomCode');
   const ri=$("roomInput"); if(ri) ri.value="";
+  const rb=$("rematchBtn"); if(rb) rb.classList.remove("hidden");
   try { render(); } catch (e) {}
 }
 function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.add('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } updateSettingsDisabled(); }
-function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.remove('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; const ri=$("roomInput"); if(ri) ri.value=""; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; previewState=null; previewMoves=[]; pendingOfferCode=null; pendingRulesCode=null; myAccepted=false; chatRoomCode=null; const chatBox=$("chatMessages"); if(chatBox) chatBox.innerHTML=""; cancelConfirm(); updateSettingsDisabled(); }
+function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.remove('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; const ri=$("roomInput"); if(ri) ri.value=""; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; previewState=null; previewMoves=[]; pendingOfferCode=null; pendingRulesCode=null; myAccepted=false; chatRoomCode=null; const chatBox=$("chatMessages"); if(chatBox) chatBox.innerHTML=""; cancelConfirm(); updateSettingsDisabled(); }
 
 async function startAi(){
   mode="ai"; myColor=1; state=createInitialState(); deadline=null; openingInfo={white:null,black:null}; gameOverShown=false; gameFinished=false; previewState=null; previewMoves=[];
@@ -640,6 +641,34 @@ async function onPoint(index){
   if (touchMoveEnabled() && selected !== null && selectedHasMove) { render(); return; }
   if(turns.some(seq=>seq[0]?.from===index)){selected=index;render();}else{render();}
 }
+async function replayHistory(){
+  const hist = (mode === "online" ? roomState?.history : null);
+  if (!hist || !hist.length) { toast(lang === "fa" ? "تاریخچه‌ای نیست" : "No history"); return; }
+  const savedState = cloneState(state);
+  const savedFinished = gameFinished;
+  gameFinished = false;
+  state = createInitialState();
+  render();
+  await sleep(300);
+  for (const turn of hist) {
+    const player = turn.turn;
+    for (const move of (turn.moves || [])) {
+      animating = true;
+      await animateMove(move.from, move.to, player);
+      animating = false;
+      state = applyMove(state, move, player);
+      render();
+      await sleep(150);
+    }
+    state.turn = -player;
+    state.dice = [];
+    render();
+    await sleep(250);
+  }
+  state = savedState || state;
+  gameFinished = savedFinished;
+  render();
+}
 function startNextGame(winnerColor){
   const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); }
   state = createInitialState();
@@ -827,6 +856,10 @@ const sendChat = () => {
 if (chatSendBtn) chatSendBtn.onclick = sendChat;
 const chatInputEl = $("chatInput");
 if (chatInputEl) chatInputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
+const rematchBtnEl = $("rematchBtn");
+if (rematchBtnEl) rematchBtnEl.onclick = () => { rematchBtnEl.disabled = true; rematchBtnEl.textContent = lang === "fa" ? "در انتظار حریف…" : "Waiting for opponent…"; socket?.emit("rematch"); };
+const historyBtnEl = $("historyBtn");
+if (historyBtnEl) historyBtnEl.onclick = () => { replayHistory(); };
 $("homeBtn").onclick=()=>{
   if(mode && !gameFinished && !confirm(lang==="fa" ? "از بازی خارج می‌شوید؟" : "Exit the game?")) return;
   if(mode==="online" && !gameFinished) socket?.emit("leaveGame");
@@ -944,7 +977,11 @@ function attemptJoin() {
 if (socket) {
   if (socket.connected) attemptJoin();
   else socket.once("connect", attemptJoin);
-  socket.on("connect", () => { if (pendingJoinCode && !roomState) attemptJoin(); });
+  socket.on("connect", () => {
+    if (pendingJoinCode && !roomState) attemptJoin();
+    else if (roomState?.code) socket.emit("joinRoom", { code: roomState.code, token: playerToken });
+  });
+  socket.on("disconnect", () => { toast(lang === "fa" ? "اتصال قطع شد" : "Connection lost"); });
   setTimeout(() => { if (pendingJoinCode && !roomState) attemptJoin(); }, 600);
 }
 // clear pending code once joined
@@ -975,7 +1012,8 @@ if(socket){
     const jo = $("joinOffer"); if (jo) jo.classList.add("hidden");
     const rm = $("rulesModal");
     const isCreator = room.players?.[0]?.id === socket.id;
-    if (room.status === "playing") { if (rm) rm.classList.add("hidden"); myAccepted = true; }
+    if (rm) rm.classList.add("hidden");
+    if (room.status === "playing" || room.status === "finished") { myAccepted = true; if (room.status === "playing") { gameFinished = false; const gr=$("gameResult"); if(gr) gr.classList.add("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); } }
     else if (room.status === "waiting" && isCreator && !room.players?.[0]?.accepted) {
       pendingRulesCode = room.code;
       const rt = $("rulesText");
@@ -986,8 +1024,6 @@ if(socket){
         rt.textContent = head + "\n" + formatRules(room);
       }
       if (rm) rm.classList.remove("hidden");
-    } else if (room.status === "waiting") {
-      if (rm) rm.classList.add("hidden");
     }
     const hadDice = roomState?.state?.dice?.length;
     const prevTurn = roomState?.state?.turn;
@@ -1027,6 +1063,14 @@ if(socket){
     }
   });
   socket.on("inviteRejected", () => { toast(lang === "fa" ? "دعوت شده رد کرد" : "Invitee declined"); });
+  socket.on("rematchOffered", () => { toast(lang === "fa" ? "حریف درخواست بازی دوباره داد" : "Opponent requested a rematch"); });
+  socket.on("rematchStarted", () => {
+    gameFinished = false;
+    const gr = $("gameResult"); if (gr) gr.classList.add("hidden");
+    const rb = $("rematchBtn"); if (rb) { rb.classList.add("hidden"); rb.disabled = false; rb.textContent = t("rematch"); }
+    pendingMoves = []; pendingState = null; selected = null; turnDice = [];
+    render();
+  });
   socket.on("roomCancelled", () => { pendingOfferCode=null; pendingRulesCode=null; toast(lang === "fa" ? "بازی بدون برنده تمام شد" : "Game ended without a winner"); showHome(); });
   socket.on("gameOver",winner=>{ gameFinished=true; deadline=null; localStorage.removeItem('lastRoomCode'); toast(winner===myColor?t("youWin"):t("youLose")); if($("status")) $("status").textContent = winner===myColor?t("youWin"):t("youLose"); showGameResult(winner===myColor); render(); });
   socket.on("chatMessage", msg => {
