@@ -79,6 +79,23 @@ function emitRoom(room) {
 function playerIndex(room, socketId) {
   return room.players.findIndex(p => p?.id === socketId);
 }
+function tryStartRoom(room) {
+  if (!room || room.status !== "waiting") return;
+  if (!room.players[0] || !room.players[1]) return;
+  if (!room.players[0].accepted || !room.players[1].accepted) { emitRoom(room); return; }
+  room.status = "playing";
+  room.deadline = Date.now() + room.rollTimeLimit * 1000;
+  const msgs = botMessages.get(room.code) || [];
+  for (const m of msgs) {
+    tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
+  }
+  botMessages.delete(room.code);
+  room.opening = { white: null, black: null };
+  room.state.turn = 0;
+  room.state.dice = [];
+  room.deadline = null;
+  emitRoom(room);
+}
 function findRoomBySocket(socketId) {
   return [...rooms.values()].find(r => r.players.some(p => p?.id === socketId));
 }
@@ -113,15 +130,15 @@ io.on("connection", socket => {
 
   socket.on("createRoom", (payload) => {
     const timeLimit = Math.min(300, Math.max(30, Number(payload?.timeLimit) || 120));
-    const rollTimeLimit = Math.min(300, Math.max(30, Number(payload?.rollTimeLimit) || 30));
+    const rollTimeLimit = Math.min(60, Math.max(10, Number(payload?.rollTimeLimit) || 30));
     const touchMove = payload?.touchMove === true || payload?.touchMove === "yes";
     const starterRule = payload?.starterRule === "lower" ? "lower" : "higher";
     let code;
     do { code = crypto.randomBytes(3).toString("hex").toUpperCase(); } while (rooms.has(code));
     const st = createInitialState(); st.turn = 0;
     const room = {
-      code, state: st, players: [
-        { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null }, null
+      code, state: st,       players: [
+        { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null, accepted: false }, null
       ],
       status: "waiting", timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
@@ -171,20 +188,19 @@ io.on("connection", socket => {
     const room = rooms.get(code);
     if (!room || room.status !== "waiting") return fail(socket, "Room is not available.");
     if (room.players[1]) return fail(socket, "Room is full.");
-    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null };
-    room.status = "playing";
-    room.deadline = Date.now() + room.rollTimeLimit * 1000;
-    const msgs = botMessages.get(code) || [];
-    for (const m of msgs) {
-      tgApi("deleteMessage", { chat_id: m.chat_id, message_id: m.message_id });
-    }
-    botMessages.delete(code);
-    room.opening = { white: null, black: null };
-    room.state.turn = 0;
-    room.state.dice = [];
-    room.deadline = null;
+    room.players[1] = { id: socket.id, name: displayName, color: -1, connected: true, token: raw?.token || null, accepted: true };
     socket.join(code);
-    emitRoom(room);
+    tryStartRoom(room);
+  });
+
+  socket.on("acceptRules", (raw) => {
+    const code = String(typeof raw === "object" ? raw?.code : raw || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room || room.status !== "waiting") return;
+    const index = playerIndex(room, socket.id);
+    if (index < 0) return;
+    if (room.players[index]) room.players[index].accepted = true;
+    tryStartRoom(room);
   });
 
   socket.on("rejectJoin", (raw) => {
@@ -259,9 +275,15 @@ io.on("connection", socket => {
 
   socket.on("leaveGame", () => {
     const room = findRoomBySocket(socket.id);
-    if (!room || room.status !== "playing") return;
+    if (!room) return;
     const index = playerIndex(room, socket.id);
     if (index < 0) return;
+    if (room.status === "waiting") {
+      io.to(room.code).emit("roomCancelled");
+      rooms.delete(room.code);
+      return;
+    }
+    if (room.status !== "playing") return;
     const winner = index === 0 ? -1 : 1;
     endGame(room, winner);
   });
@@ -322,9 +344,14 @@ io.on("connection", socket => {
     for (const room of [...rooms.values()]) {
       const index = playerIndex(room, socket.id);
       if (index < 0) continue;
+      if (room.status === "waiting") {
+        io.to(room.code).emit("roomCancelled");
+        rooms.delete(room.code);
+        continue;
+      }
       room.players[index].connected = false;
       if (room.players.every(p => !p || !p.connected)) rooms.delete(room.code);
-      else emitRoom(room);
+      else { const winner = index === 0 ? -1 : 1; endGame(room, winner); }
     }
   });
 });
