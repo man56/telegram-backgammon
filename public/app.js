@@ -9,7 +9,7 @@ const translations = {
   fa: {
     subtitle:"بازی کلاسیک آنلاین",welcome:"به تخته‌نرد خوش آمدید",tagline:"یک بازی کلاسیک، همین‌جا در تلگرام",
     playAi:"بازی با هوش مصنوعی",createRoom:"ساخت اتاق آنلاین",join:"ورود",hint:"برای بازی آنلاین، کد اتاق را با دوستتان به اشتراک بگذارید.",
-    roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",
+    roll:"ریختن تاس",rollFirst:"ابتدا تاس بریزید",exit:"خروج",footer:"بازی دوستانه، بدون نیاز به Premium",history:"تاریخچه",
     sound:"صدا",timeLimit:"زمان هر نوبت (ثانیه)",rollTimeLimit:"مهلت ریختن تاس (ثانیه)",touchMove:"دست به مهره بازی",yes:"بله",no:"خیر",on:"روشن",off:"خاموش",starterRule:"شروع بازی با تاس",higher:"بیشتر",lower:"کمتر",lang:"زبان",barBtn:"زده",offBtn:"بره",matchWins:"تعداد برد",theme:"تم",highlight:"نمایش حرکات مجاز",aiDifficulty:"سختی هوش مصنوعی",easy:"آسان",medium:"متوسط",hard:"سخت",doubling:"کیوب دوبل",chat:"چت داخل بازی",notify:"اعلان نوبت",volume:"بلندی صدا",low:"کم",high:"زیاد",max:"حداکثر",double:"دوبل",accept:"پذیرش",decline:"رد",send:"ارسال",cube:"کیوب",undo:"برگشت",confirm:"تأیید",confirmTime:"مهلت تأیید (ثانیه)",rematch:"بازی دوباره",
     yourTurn:"نوبت شما",opponentTurn:"نوبت حریف",waiting:"در انتظار بازیکن دوم…",select:"مهره مبدأ را انتخاب کنید",
     noMoves:"حرکت مجازی وجود ندارد؛ نوبت رد شد.",youWin:"شما برنده شدید!",youLose:"حریف برنده شد.",share:"کد اتاق برای دعوت دوست:",
@@ -18,7 +18,7 @@ const translations = {
   en: {
     subtitle:"Classic online board game",welcome:"Welcome to Backgammon",tagline:"A classic board game, right inside Telegram",
     playAi:"Play vs AI",createRoom:"Create online room",join:"Join",hint:"Share your room code with a friend to play online.",
-    roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",
+    roll:"Roll dice",rollFirst:"Roll the dice first",exit:"Exit",footer:"Friendly game, no Premium required",history:"History",
     sound:"Sound",timeLimit:"Turn time (seconds)",rollTimeLimit:"Roll time (seconds)",touchMove:"Touch to move",yes:"Yes",no:"No",on:"On",off:"Off",starterRule:"Starting roll",higher:"Higher",lower:"Lower",lang:"Language",barBtn:"Bar",offBtn:"Off",matchWins:"Wins to win",theme:"Theme",highlight:"Show legal moves",aiDifficulty:"AI difficulty",easy:"Easy",medium:"Medium",hard:"Hard",doubling:"Doubling cube",chat:"In-game chat",notify:"Turn notify",volume:"Sound volume",low:"Low",high:"High",max:"Max",double:"Double",accept:"Accept",decline:"Decline",send:"Send",cube:"Cube",undo:"Undo",confirm:"Confirm",confirmTime:"Confirm time (s)",rematch:"Rematch",
     yourTurn:"Your turn",opponentTurn:"Opponent's turn",waiting:"Waiting for a second player…",select:"Select a checker to move",
     noMoves:"No legal move. Turn passed.",youWin:"You win!",youLose:"Opponent wins.",share:"Invite a friend with this room code:",
