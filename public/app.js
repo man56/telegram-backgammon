@@ -236,25 +236,11 @@ async function animateMove(from, to, player){
 
 function playIntroMusic() {
   if (!soundEnabled) return;
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return;
   try {
-    const ctx = new AudioContext();
-    const notes = [523.25, 659.25, 783.99, 523.25, 659.25, 783.99, 1046.5, 783.99];
-    const step = 0.16;
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "square";
-      osc.frequency.value = freq;
-      const start = i * step;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.18 * soundVolume, start + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(start); osc.stop(start + 0.14);
-    });
-    setTimeout(() => ctx.close(), 1400);
+    const audio = new Audio('intro.mp3');
+    audio.volume = Math.max(0.05, Math.min(1, soundVolume));
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) {}
 }
 function t(key){ return translations[lang][key] || key; }
@@ -1209,4 +1195,7 @@ setInterval(() => {
 }, 250);
 setLanguage(lang);
 applyTheme();
-if (tg?.initData) setTimeout(playIntroMusic, 400);
+let introPlayed = false;
+function tryIntro(){ if (introPlayed) return; introPlayed = true; playIntroMusic(); }
+if (tg?.initData) setTimeout(tryIntro, 400);
+window.addEventListener('pointerdown', () => { if (!introPlayed) { tryIntro(); } }, { once: true });
