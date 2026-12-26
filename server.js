@@ -208,7 +208,7 @@ io.on("connection", socket => {
     const room = rooms.get(code);
     if (!room || room.status !== "waiting") return;
     io.to(room.code).emit("inviteRejected");
-    rooms.delete(room.code);
+    // room code stays valid for future join attempts
   });
 
   socket.on("roll", () => {
