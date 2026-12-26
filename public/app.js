@@ -47,15 +47,9 @@ let confirmTimeLimit = Math.min(10, Math.max(0, Number(localStorage.getItem('con
 const playerToken = localStorage.getItem('playerToken') || (() => { const v = (crypto?.randomUUID?.() || Math.random().toString(36).slice(2)); localStorage.setItem('playerToken', v); return v; })();
 function updateSettingsDisabled(){
   const inGame = mode === "ai" || mode === "online";
-  const gameplayIds = ["starterRuleSel","timeLimitSel","rollTimeLimitSel","touchMoveSel","matchWinsSel","doublingSel","aiDifficultySel","confirmTimeLimitSel"];
-  for (const id of gameplayIds) {
+  for (const id of ["starterRuleSel","timeLimitSel","rollTimeLimitSel","touchMoveSel","matchWinsSel","doublingSel","aiDifficultySel","confirmTimeLimitSel"]) {
     const el = $(id);
     if (el) el.disabled = inGame;
-  }
-  const inGameIds = ["soundSel","chatSel"];
-  for (const id of inGameIds) {
-    const el = $(id);
-    if (el) el.disabled = false;
   }
 }
 function applyTheme(){
@@ -247,14 +241,14 @@ function t(key){ return translations[lang][key] || key; }
 function formatRules(s){
   const yesNo = (v) => (v ? t('yes') : t('no'));
   const lines = [];
-  lines.push(`${t('timeLimit')}: ${s.timeLimit ?? s?.settings?.timeLimit}`);
-  lines.push(`${t('rollTimeLimit')}: ${s.rollTimeLimit ?? s?.settings?.rollTimeLimit}`);
-  const tm = s.touchMove ?? s?.settings?.touchMove;
+  lines.push(`${t('rollTimeLimit')}: ${s.rollTimeLimit ?? s.settings?.rollTimeLimit}`);
+  lines.push(`${t('timeLimit')}: ${s.timeLimit ?? s.settings?.timeLimit}`);
+  const tm = s.touchMove ?? s.settings?.touchMove;
   lines.push(`${t('touchMove')}: ${yesNo(tm)}`);
   const sr = s.starterRule ?? s?.settings?.starterRule;
   lines.push(`${t('starterRule')}: ${sr === 'lower' ? t('lower') : t('higher')}`);
-  lines.push(`${t('matchWins')}: ${s.matchTarget ?? s?.settings?.matchTarget}`);
-  const dc = s.doublingCube ?? s?.settings?.doublingCube;
+  lines.push(`${t('matchWins')}: ${s.matchTarget ?? s.settings?.matchTarget}`);
+  const dc = s.doublingCube ?? s.settings?.doublingCube;
   lines.push(`${t('doubling')}: ${yesNo(dc)}`);
   return lines.join('\n');
 }
@@ -352,7 +346,6 @@ function render(){
   if (diceOverlay) diceOverlay.classList.toggle("hidden", gameFinished);
   const turnsForBtns = legalTurns(s, s.turn);
   const canAct = myTurn() && !gameFinished && !animating && !rolling;
-  $("barBtn").disabled = !canAct || !turnsForBtns.some(seq => seq[0]?.from === "bar");
   $("offBtn").disabled = !canAct || selected === null || !turnsForBtns.some(seq => seq[0]?.from === selected && seq[seq.length - 1]?.to === "off");
   const undoBtnEl = $("undoBtn");
   if (undoBtnEl) undoBtnEl.disabled = !canAct || pendingMoves.length === 0 || animating || rolling;
@@ -362,7 +355,7 @@ function render(){
 
   const initialDice = turnDice.length ? turnDice : (s.dice.length ? s.dice : []);
   const remainingDice = [...s.dice];
-  $("dice").className = rolling ? "dice-pair rolling" : "dice-pair";
+  $("dice").className = "dice-pair";
   $("dice").innerHTML = rolling
     ? dieCubeHTML(1, false, true) + dieCubeHTML(1, false, true)
     : (initialDice.length
@@ -484,7 +477,7 @@ function renderBoard(s){
   }
 }
 function renderBar(s){
-  const barEl = $("barEl") || document.querySelector('.bar');
+  const barEl = document.querySelector('.bar');
   if(!barEl) return;
   // remove previous stacks
   barEl.querySelectorAll('.bar-stack').forEach(e=>e.remove());
@@ -864,11 +857,6 @@ $("homeBtn").onclick=()=>{
   localStorage.removeItem('lastRoomCode');
   showHome();
 };
-$("barBtn").onclick=()=>{
-  const s=activeState(); if(!s || !myTurn() || !s.dice.length || animating || rolling)return;
-  if(touchMoveEnabled() && selected !== null) return;
-  if(legalTurns(s,s.turn).some(seq=>seq[0]?.from==="bar")){ selected="bar"; toast(lang==="fa"?"مهره روی بار انتخاب شد":"Bar selected"); }
-};
 $("offBtn").onclick=async()=>{
   const s=activeState(); if(!s || selected===null || !myTurn() || animating || rolling)return;
   const candidate = legalTurns(s,s.turn).find(seq => seq[0]?.from === selected && seq[0]?.to === "off");
@@ -1094,15 +1082,6 @@ if(socket){
     render();
   });
 }
-const soundBtn = $("soundBtn");
-function updateSoundBtn(){ if(soundBtn) soundBtn.textContent = soundEnabled ? "🔊" : "🔇"; }
-const soundBtnHome = $("soundBtnHome");
-function updateSoundBtnHome(){ if(soundBtnHome) soundBtnHome.textContent = soundEnabled ? "🔊" : "🔇"; }
-if(soundBtn){
-  soundBtn.onclick = () => { soundLevel = soundEnabled ? 'off' : 'medium'; localStorage.setItem('soundLevel', soundLevel); applySoundLevel(soundLevel); if (soundSel) soundSel.value = soundLevel; updateSoundBtn(); updateSoundBtnHome(); if(soundEnabled) playRollSound(); };
-  updateSoundBtn();
-  soundBtn.style.display = "none";
-}
 const settingsToggle = $("settingsToggle");
 if(settingsToggle){
   settingsToggle.onclick = () => {
@@ -1114,10 +1093,6 @@ if(settingsToggle){
     if (home) home.classList.toggle("settings-mode", open);
     settingsToggle.textContent = open ? "✓" : "⚙";
   };
-}
-if(soundBtnHome){
-  soundBtnHome.onclick = () => { soundLevel = soundEnabled ? 'off' : 'medium'; localStorage.setItem('soundLevel', soundLevel); applySoundLevel(soundLevel); if (soundSel) soundSel.value = soundLevel; updateSoundBtn(); updateSoundBtnHome(); if(soundEnabled) playRollSound(); };
-  updateSoundBtnHome();
 }
 const timeLimitSel = $("timeLimitSel");
 if(timeLimitSel){
@@ -1152,7 +1127,7 @@ if(themeSel){
 const soundSel = $("soundSel");
 if(soundSel){
   soundSel.value = soundLevel;
-  soundSel.onchange = () => { soundLevel = soundSel.value; localStorage.setItem('soundLevel', soundLevel); applySoundLevel(soundLevel); localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); localStorage.setItem('soundVolume', String(soundVolume)); updateSoundBtn(); updateSoundBtnHome(); if (soundEnabled) playRollSound(); render(); };
+  soundSel.onchange = () => { soundLevel = soundSel.value; localStorage.setItem('soundLevel', soundLevel); applySoundLevel(soundLevel); localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); if (soundEnabled) playRollSound(); render(); };
 }
 const highlightSel = $("highlightSel");
 if (highlightSel) { highlightSel.value = highlightMoves ? "yes" : "no"; highlightSel.onchange = () => { highlightMoves = highlightSel.value === "yes"; localStorage.setItem('highlightMoves', highlightMoves ? "yes" : "no"); render(); };
