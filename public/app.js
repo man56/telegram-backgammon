@@ -226,7 +226,6 @@ async function animateMove(from, to, player){
   token.style.top = (endCenterY - boardRect.top - size/2) + 'px';
   await sleep(250);
   token.remove();
-  if (srcChecker) srcChecker.style.visibility = '';
 }
 
 function playIntroMusic() {
