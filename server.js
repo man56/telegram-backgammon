@@ -71,6 +71,7 @@ function publicRoom(room) {
     matchTarget: room.matchTarget,
     scores: room.scores,
     doublingCube: room.doublingCube,
+    gameStyle: room.gameStyle,
     cubeValue: room.cubeValue,
     cubeOwner: room.cubeOwner,
     doubleOffer: room.doubleOffer
@@ -168,6 +169,7 @@ io.on("connection", socket => {
     const rollTimeLimit = Math.min(60, Math.max(10, Number(payload?.rollTimeLimit) || 30));
     const touchMove = payload?.touchMove === true || payload?.touchMove === "yes";
     const starterRule = payload?.starterRule === "lower" ? "lower" : "higher";
+    const gameStyle = Math.min(3, Math.max(1, Number(payload?.gameStyle) || 1));
     let code;
     do { code = crypto.randomBytes(3).toString("hex").toUpperCase(); } while (rooms.has(code));
     const st = createInitialState(); st.turn = 0;
@@ -175,7 +177,7 @@ io.on("connection", socket => {
       code, state: st,       players: [
         { id: socket.id, name: displayName, color: 1, connected: true, token: payload?.token || null, accepted: false, tgId: user.id }, null
       ],
-      status: "waiting", timeLimit, rollTimeLimit, touchMove, starterRule, deadline: null, opening: { white: null, black: null },
+      status: "waiting", timeLimit, rollTimeLimit, touchMove, starterRule, gameStyle, deadline: null, opening: { white: null, black: null },
       matchTarget: Math.min(7, Math.max(1, Number(payload?.matchWins) || 1)),
       scores: [0, 0],
       history: [],
@@ -218,7 +220,8 @@ io.on("connection", socket => {
         touchMove: room.touchMove,
         starterRule: room.starterRule,
         matchTarget: room.matchTarget,
-        doublingCube: room.doublingCube
+        doublingCube: room.doublingCube,
+        gameStyle: room.gameStyle
       }
     });
   });
@@ -277,10 +280,10 @@ io.on("connection", socket => {
     if (room.state.dice.length) return fail(socket, "Finish your current turn first.");
     const dice = rollDice();
     room.state.dice = dice;
-    if (!legalTurns(room.state, room.state.turn).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.rollTimeLimit * 1000; }
+    if (!legalTurns(room.state, room.state.turn, room.gameStyle).length) { room.state.dice = []; room.state.turn = -room.state.turn; room.deadline = Date.now() + room.rollTimeLimit * 1000; }
     else room.deadline = Date.now() + room.timeLimit * 1000;
     emitRoom(room);
-    if (!legalTurns(room.state, room.state.turn).length) notifyTurn(room);
+    if (!legalTurns(room.state, room.state.turn, room.gameStyle).length) notifyTurn(room);
   });
 
   socket.on("playTurn", sequence => {
@@ -290,7 +293,7 @@ io.on("connection", socket => {
     const color = index === 0 ? 1 : -1;
     if (color !== room.state.turn) return fail(socket, "It is not your turn.");
     if (!Array.isArray(sequence) || !sequence.length || sequence.length > 4) return fail(socket, "Invalid turn.");
-    const choices = legalTurns(room.state, room.state.turn);
+    const choices = legalTurns(room.state, room.state.turn, room.gameStyle);
     const chosen = choices.find(turn => JSON.stringify(turn) === JSON.stringify(sequence));
     if (!chosen) return fail(socket, "That move is not legal.");
     const mover = room.state.turn;

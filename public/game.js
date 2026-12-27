@@ -58,7 +58,7 @@ export function applyOne(state, move, player) {
   }
   return next;
 }
-function movesForDie(state, player, die) {
+function movesForDie(state, player, die, restricted = null, style = 1) {
   const moves = [];
   if (state.bar[String(player)] > 0) {
     const to = destination("bar", die, player);
@@ -68,10 +68,31 @@ function movesForDie(state, player, die) {
   }
   for (let from = 0; from < 24; from++) {
     if (state.points[from] * player <= 0) continue;
+    // restriction on the checker that hit in home board
+    if (restricted !== null && from === restricted) {
+      const count = state.points[from] * player;
+      if (count <= 1) {
+        if (style === 2) continue;
+        // style 3: allow only if this move hits a single opponent blot
+      }
+    }
     const to = destination(from, die, player);
     if (to >= 0 && to < 24) {
-      if (state.points[to] * player >= -1) moves.push({ from, to, die });
+      if (state.points[to] * player >= -1) {
+        if (restricted !== null && from === restricted) {
+          const count = state.points[from] * player;
+          if (count <= 1 && style === 3) {
+            if (!(state.points[to] === -player)) continue;
+          }
+        }
+        moves.push({ from, to, die });
+      }
     } else if (allHome(state, player) && canBearOff(state, from, die, player)) {
+      // bearing off never hits; restricted checker cannot bear off in style 2/3
+      if (restricted !== null && from === restricted) {
+        const count = state.points[from] * player;
+        if (count <= 1 && style >= 2) continue;
+      }
       moves.push({ from, to: "off", die });
     }
   }
@@ -86,22 +107,29 @@ function uniquePermutations(values) {
   });
   return out;
 }
-export function legalTurns(state, player = state.turn) {
+export function legalTurns(state, player = state.turn, style = state?.gameStyle ?? state?.style ?? 1) {
   const dice = state.dice || [];
   if (!dice.length) return [];
+  const st = Number(style) || 1;
   const all = [];
   for (const order of uniquePermutations([...dice].sort((a,b) => b-a))) {
-    function walk(current, remaining, seq) {
+    function walk(current, remaining, seq, restricted) {
       if (!remaining.length) { all.push(seq); return; }
       const die = remaining[0];
-      const moves = movesForDie(current, player, die);
-      if (!moves.length) { walk(current, remaining.slice(1), seq); return; }
+      const moves = movesForDie(current, player, die, restricted, st);
+      if (!moves.length) { walk(current, remaining.slice(1), seq, restricted); return; }
       for (const move of moves) {
         const next = applyOne(current, move, player);
-        walk(next, remaining.slice(1), [...seq, move]);
+        let nextRestricted = restricted;
+        if (st >= 2 && move.to !== "off") {
+          const home = isHome(move.to, player);
+          const wasBlot = current.points[move.to] === -player;
+          if (home && wasBlot) nextRestricted = move.to;
+        }
+        walk(next, remaining.slice(1), [...seq, move], nextRestricted);
       }
     }
-    walk(state, order, []);
+    walk(state, order, [], null);
   }
   if (!all.length) return [];
   const max = Math.max(...all.map(x => x.length));
@@ -131,8 +159,8 @@ export function getWinner(state) {
   if (state.off["-1"] >= 15) return -1;
   return null;
 }
-export function chooseAiTurn(state, difficulty = "medium") {
-  const turns = legalTurns(state, state.turn);
+export function chooseAiTurn(state, difficulty = "medium", style = state?.gameStyle ?? state?.style ?? 1) {
+  const turns = legalTurns(state, state.turn, style);
   if (!turns.length) return [];
   const player = state.turn;
   const opp = -player;
