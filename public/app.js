@@ -390,6 +390,7 @@ function render(){
   const turnsForBtns = legalTurns(s, s.turn, currentGameStyle());
   const canAct = myTurn() && !gameFinished && !animating && !rolling;
   $("offBtn").disabled = !canAct || selected === null || !turnsForBtns.some(seq => seq[0]?.from === selected && seq[seq.length - 1]?.to === "off");
+  const offBtnEl2 = $("offBtn"); if (offBtnEl2) offBtnEl2.classList.toggle("hidden", offBtnEl2.disabled);
   const undoBtnEl = $("undoBtn");
   if (undoBtnEl) undoBtnEl.disabled = !canAct || pendingMoves.length === 0 || animating || rolling;
   const confirmBtnEl = $("confirmBtn");
