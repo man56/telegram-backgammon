@@ -184,11 +184,11 @@ async function animateMove(from, to, player){
   } else {
     srcChecker = srcEl?.querySelector('.stack .checker:last-child');
   }
-  if (srcChecker) srcChecker.style.visibility = 'hidden';
   let dstEl = null;
   if (to === 'off') dstEl = document.getElementById('offBtn');
   else if (typeof to === 'number') dstEl = document.querySelector(`.point[data-point="${to}"]`);
   if(!srcEl || !dstEl) return;
+  if (srcChecker) srcChecker.style.visibility = 'hidden';
   setTimeout(() => playMoveSound(), 205);
   const boardRect = board.getBoundingClientRect();
   const startRect = srcChecker ? srcChecker.getBoundingClientRect() : srcEl.getBoundingClientRect();
@@ -250,6 +250,9 @@ function formatRules(s){
   lines.push(`${t('matchWins')}: ${s.matchTarget ?? s.settings?.matchTarget}`);
   const dc = s.doublingCube ?? s.settings?.doublingCube;
   lines.push(`${t('doubling')}: ${yesNo(dc)}`);
+  const gs = s.gameStyle ?? s.settings?.gameStyle;
+  const gsLabel = gs == 1 ? t('gameStyle1') : gs == 2 ? t('gameStyle2') : t('gameStyle3');
+  lines.push(`${t('gameStyle')}: ${gsLabel}`);
   return lines.join('\n');
 }
 function setLanguage(next) {
