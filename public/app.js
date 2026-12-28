@@ -229,13 +229,50 @@ async function animateMove(from, to, player){
 }
 
 function playIntroMusic() {
-  if (!soundEnabled) return;
+  if (!soundEnabled) return false;
   try {
     const audio = new Audio('intro.mp3');
     audio.volume = Math.max(0.05, Math.min(1, soundVolume));
     const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      return p.then(() => true).catch(() => false);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+function playEndMusic(won) {
+  if (!soundEnabled) return;
+  try {
+    const audio = new Audio(won ? 'win.mp3' : 'lose.mp3');
+    audio.volume = Math.max(0.05, Math.min(1, soundVolume));
+    const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) {}
+}
+function launchFireworks(){
+  const container=document.createElement('div');
+  container.className='fireworks';
+  document.body.appendChild(container);
+  const colors=['#f5d16e','#ff6b6b','#4ecdc4','#ffe66d','#a29bfe','#fd79a8'];
+  for(let b=0;b<3;b++){
+    setTimeout(()=>{
+      const cx=Math.random()*window.innerWidth;
+      const cy=Math.random()*window.innerHeight*0.6+40;
+      for(let i=0;i<24;i++){
+        const p=document.createElement('div');
+        p.className='firework';
+        p.style.left=cx+'px';
+        p.style.top=cy+'px';
+        p.style.background=colors[Math.floor(Math.random()*colors.length)];
+        const ang=Math.random()*Math.PI*2;
+        const dist=60+Math.random()*80;
+        p.style.setProperty('--dx',Math.cos(ang)*dist+'px');
+        p.style.setProperty('--dy',Math.sin(ang)*dist+'px');
+        container.appendChild(p);
+      }
+    },b*350);
+  }
+  setTimeout(()=>container.remove(),2200);
 }
 function t(key){ return translations[lang][key] || key; }
 function formatRules(s){
@@ -274,6 +311,8 @@ function showGameResult(won){
   el.classList.remove("hidden","win","lose","left","right");
   el.textContent = won ? t("youWin") : t("youLose");
   el.classList.add(won?"win":"lose");
+  playEndMusic(won);
+  if (won) launchFireworks();
   const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.add("hidden");
   const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.add("hidden");
   // restart animation
@@ -284,7 +323,7 @@ function showGameResult(won){
   const rb=$("rematchBtn"); if(rb) rb.classList.remove("hidden");
   try { render(); } catch (e) {}
 }
-function showGame(){ $("home").classList.add("hidden"); $("game").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.add('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.remove("hidden"); const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.remove("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); updateSettingsDisabled(); }
+function showGame(){ tryIntro(); $("home").classList.add("hidden"); $("game").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.add('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const offBtnEl=$("offBtn"); if(offBtnEl) offBtnEl.classList.remove("hidden"); const undoBtnEl=$("undoBtn"); if(undoBtnEl) undoBtnEl.classList.remove("hidden"); const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); updateSettingsDisabled(); }
 function showHome(){ $("game").classList.add("hidden"); $("home").classList.remove("hidden"); const appEl = document.querySelector('.app'); if (appEl) appEl.classList.remove('in-game'); if($("settingsToggle")) $("settingsToggle").style.display=""; const panel=$("settingsPanel"); if(panel) panel.classList.add("hidden"); const home=$("home"); if(home) home.classList.remove("settings-mode"); const gr=$("gameResult"); if(gr){ gr.classList.add("hidden"); gr.classList.remove("win","lose","left","right"); } const rb=$("rematchBtn"); if(rb) rb.classList.add("hidden"); const tog=$("settingsToggle"); if(tog) tog.textContent="⚙"; mode=null; state=null; roomCode=null; roomState=null; selected=null; const rs=$("roomShare"); if(rs) rs.classList.add("hidden"); const ri=$("roomInput"); if(ri) ri.value=""; pendingState=null; pendingMoves=[]; turnDice=[]; awaitingTurn=false; deadline=null; openingInfo=null; gameFinished=false; gameOverShown=false; previewState=null; previewMoves=[]; pendingOfferCode=null; pendingRulesCode=null; myAccepted=false; chatRoomCode=null; const chatBox=$("chatMessages"); if(chatBox) chatBox.innerHTML=""; cancelConfirm(); updateSettingsDisabled(); }
 
 async function startAi(){
@@ -814,9 +853,17 @@ if (acceptRulesBtn) acceptRulesBtn.onclick = () => {
 };
 const declineRulesBtn = $("declineRulesBtn");
 if (declineRulesBtn) declineRulesBtn.onclick = () => {
-  if (!pendingOfferCode) return;
-  socket?.emit("rejectJoin", { code: pendingOfferCode });
-  pendingOfferCode = null;
+  if (pendingOfferCode) {
+    socket?.emit("rejectJoin", { code: pendingOfferCode });
+    pendingOfferCode = null;
+    const box = $("rulesModal"); if (box) box.classList.add("hidden");
+    toast(lang === "fa" ? "دعوت رد شد" : "Invitation declined");
+    return;
+  }
+  const code = pendingRulesCode || roomCode;
+  if (!code) return;
+  socket?.emit("leaveGame");
+  pendingRulesCode = null;
   const box = $("rulesModal"); if (box) box.classList.add("hidden");
   toast(lang === "fa" ? "دعوت رد شد" : "Invitation declined");
 };
@@ -1010,7 +1057,7 @@ if(socket){
       pendingRulesCode = room.code;
       const rt = $("rulesText");
       const declineBtn = $("declineRulesBtn");
-      if (declineBtn) declineBtn.classList.add("hidden");
+      if (declineBtn) declineBtn.classList.remove("hidden");
       if (rt) {
         const head = `${t("room")} ${room.code}`;
         rt.textContent = head + "\n" + formatRules(room);
@@ -1184,6 +1231,6 @@ setInterval(() => {
 setLanguage(lang);
 applyTheme();
 let introPlayed = false;
-function tryIntro(){ if (introPlayed) return; introPlayed = true; playIntroMusic(); }
+function tryIntro(){ if (introPlayed) return; const r = playIntroMusic(); if (r && typeof r.then === 'function') { r.then(ok => { if (ok) introPlayed = true; }); } else if (r) { introPlayed = true; } }
 if (tg?.initData) setTimeout(tryIntro, 400);
 window.addEventListener('pointerdown', () => { if (!introPlayed) { tryIntro(); } }, { once: true });
